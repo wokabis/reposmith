@@ -1,6 +1,6 @@
 {
   "name": "reposmith",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Open-source browser extension: a local-first GitHub studio with WYSIWYG editing, live artifact preview, and a BYOK AI copilot.",
   "license": "MIT",
