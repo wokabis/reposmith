@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a problem with RepoSmith
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to file a bug. Please do not include tokens or API keys.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 143 / Firefox 145
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RepoSmith version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include steps to reproduce and the expected behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      description: Paste any errors from the extension's inspector. Redact credentials.

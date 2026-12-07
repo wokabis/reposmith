@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+
+# Vendored libraries are generated/minified and should not be reviewed as source.
+extension/vendor/* linguist-generated=true
+
+# GitHub Actions highlights
+.github/workflows/*.yml linguist-language=YAML

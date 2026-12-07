@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RepoSmith — GitHub Studio</title>
+  <link rel="stylesheet" href="../ui.css">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand"><span class="mark">R</span><span>RepoSmith</span></div>
+    <div id="funnel">
+      <div class="funnel-field"><label for="repoInput">Repository</label><input id="repoInput" class="input" placeholder="owner/repo" autocomplete="off"></div>
+      <div class="funnel-field"><label for="folderInput">Folder</label><input id="folderInput" class="input" placeholder="(root)" autocomplete="off"></div>
+      <div class="funnel-field"><label for="fileInput">File</label><input id="fileInput" class="input" placeholder="Select a file" autocomplete="off"></div>
+      <button id="refreshBtn" class="btn" title="Refresh tree">↻</button>
+      <button id="newFileBtn" class="btn">New file</button>
+      <button id="commitTopBtn" class="btn primary">Commit</button>
+    </div>
+    <div class="top-actions">
+      <button id="aiToggle" class="btn ghost" title="Toggle AI copilot">✦ AI</button>
+      <a class="btn ghost" href="../options/options.html" title="Settings">⚙</a>
+    </div>
+  </header>
+
+  <main id="layout">
+    <aside id="sidebar">
+      <div class="side-head">
+        <strong id="repoName">No repository</strong>
+        <span id="branchName" class="pill">—</span>
+      </div>
+      <input id="treeSearch" class="input" placeholder="Filter files…" autocomplete="off">
+      <div id="tree" class="tree" role="tree"></div>
+      <div class="changes-head"><span>Staged changes</span><span id="changeCount" class="pill">0</span></div>
+      <div id="changes" class="changes"></div>
+      <textarea id="commitMessage" class="input" rows="3" placeholder="Commit message (Ctrl+Enter)"></textarea>
+      <input id="newBranch" class="input" placeholder="New branch (optional)">
+      <button id="commitBtn" class="btn primary full">Commit to GitHub</button>
+      <button id="discardBtn" class="btn full">Discard staged</button>
+    </aside>
+
+    <section id="content">
+      <div id="tabs" class="tabs"></div>
+      <div id="editorArea" class="editor-area">
+        <div id="gutter" class="gutter" aria-hidden="true">1</div>
+        <div id="editorShell" class="editor-shell">
+          <pre id="highlight" class="code-layer" aria-hidden="true"></pre>
+          <textarea id="code" class="code-layer" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
+        </div>
+        <div id="previewPane" class="preview-pane hidden" aria-label="Live preview"></div>
+      </div>
+      <div id="emptyState" class="empty-state">
+        <h2>Open a repository to begin</h2>
+        <p>Choose a repository, folder and file above. Edits stay local until you commit.</p>
+      </div>
+    </section>
+
+    <aside id="copilot" class="hidden">
+      <div class="side-head"><strong>AI copilot</strong><button id="aiClose" class="btn ghost">×</button></div>
+      <div class="field"><label for="providerSelect">Provider</label><select id="providerSelect" class="select"></select></div>
+      <div class="field"><label for="modelInput">Model</label><input id="modelInput" class="input" list="modelList" placeholder="model id"><datalist id="modelList"></datalist></div>
+      <div class="field"><label for="apiKeyInput">API key <span id="authHint" class="hint"></span></label><input id="apiKeyInput" class="input" type="password" placeholder="Optional"></div>
+      <div class="field"><label for="extraHeaders">Extra headers (JSON)</label><textarea id="extraHeaders" class="input code" rows="2" placeholder='{"X-Title":"RepoSmith"}'></textarea></div>
+      <div class="row">
+        <label class="check"><input id="toolsToggle" type="checkbox" checked> Tools</label>
+        <label class="check"><input id="streamToggle" type="checkbox" checked> Stream</label>
+        <button id="testProviderBtn" class="btn ghost small">Test</button>
+      </div>
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
+      <textarea id="chatInput" class="input" rows="3" placeholder="Ask about this repository… (Ctrl+Enter)"></textarea>
+      <div class="row"><button id="sendBtn" class="btn primary">Send</button><button id="insertCodeBtn" class="btn">Insert last code</button></div>
+      <div class="row"><input id="imagePrompt" class="input" placeholder="Image prompt"><button id="imageBtn" class="btn">Generate</button></div>
+      <div id="imageResult" class="image-result"></div>
+    </aside>
+  </main>
+
+  <footer id="statusbar"><span id="statusRepo">—</span><span id="statusLang">—</span><span id="statusCursor">Ln 1, Col 1</span><span id="statusSave">Saved</span><span id="statusRate"></span></footer>
+
+  <div id="connect" class="overlay">
+    <div class="connect-card">
+      <h1>Connect GitHub</h1>
+      <p>Paste a personal access token. It is stored only in this browser profile and sent only to <code>api.github.com</code>.</p>
+      <div class="field"><label for="tokenInput">Personal access token</label><input id="tokenInput" class="input" type="password" placeholder="github_pat_…"></div>
+      <p class="hint">Use a fine-grained token with <strong>Contents: Read and write</strong> and <strong>Metadata: Read</strong>. <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">Create one</a>.</p>
+      <button id="connectBtn" class="btn primary">Validate &amp; connect</button>
+      <p id="connectError" class="error"></p>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+  <script src="../../vendor/marked.min.js"></script>
+  <script src="../../vendor/purify.min.js"></script>
+  <script src="../../vendor/turndown.js"></script>
+  <script src="../../vendor/turndown-plugin-gfm.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

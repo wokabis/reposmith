@@ -1,0 +1,30 @@
+# Build output
+node_modules/
+dist/
+release/
+*.zip
+*.crx
+*.xpi
+*.pem
+*.key
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+secrets.json
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs & caches
+*.log
+npm-debug.log*
+.playwright/
+.cache/
+test-results/

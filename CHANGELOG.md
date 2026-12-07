@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-07
+
+### Added
+
+- Manifest V3 extension for Chrome, Edge and Firefox with per-browser build targets.
+- GitHub client with repository listing/search/creation, branch browsing, recursive tree caching, file CRUD and atomic multi-file commits.
+- In-browser workspace backed by IndexedDB: cached trees, lazy file cache, staged changes, discard and commit.
+- Editor with syntax highlighting, line numbers, tabs, keyboard shortcuts and staged-change indicators.
+- Searchable cascading repository → folder → file selectors and a filterable file tree.
+- WYSIWYG Markdown editing with sanitised preview and HTML → Markdown round-trip.
+- Live artifact previews for Markdown, HTML (sandboxed), SVG, images, JSON and CSV.
+- BYOK AI copilot with provider presets, per-provider keys, custom request headers, model discovery, streaming, tool calling and image generation.
+- Verified provider notes and a live connection test.
+- Settings page with credential management, custom providers, import/export and cache controls.
+- GitHub Pages site with marketing page, documentation, privacy policy and terms.
+- CI, release and Pages workflows, issue templates, security policy and contributing guide.

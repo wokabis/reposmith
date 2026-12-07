@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "RepoSmith — GitHub Studio & AI Copilot",
+  "short_name": "RepoSmith",
+  "version": "1.0.0",
+  "description": "Edit GitHub repositories in your browser with WYSIWYG Markdown, live previews and a bring-your-own-key AI copilot. No backend, no telemetry.",
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "32": "assets/icons/icon-32.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "RepoSmith",
+    "default_popup": "src/popup/popup.html"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": [
+    "https://api.github.com/*",
+    "https://text.pollinations.ai/*",
+    "https://image.pollinations.ai/*",
+    "https://api.kilo.ai/*",
+    "https://api.apisfreellm.com/*",
+    "https://gateway.vlm.run/*",
+    "https://oai.endpoints.kepler.ai.cloud.ovh.net/*",
+    "https://api.openai.com/*"
+  ],
+  "optional_host_permissions": ["*://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'"
+  }
+}
