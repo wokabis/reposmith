@@ -1,6 +1,26 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>RepoSmith</title>
-<link rel="stylesheet" href="../ui.css"><style>body{width:300px;padding:14px}h1{font-size:15px;margin:0 0 2px}p{margin:0 0 12px;color:var(--muted);font-size:12px}.row{display:grid;gap:8px}</style></head>
-<body><h1>◆ RepoSmith</h1><p id="status">Checking connection…</p>
-<div class="row"><button id="open" class="btn primary">Open editor</button><a class="btn" href="../options/options.html" target="_blank">Settings</a><a class="btn ghost" href="https://wokabis.github.io/reposmith/docs.html" target="_blank" rel="noreferrer">Docs</a></div>
-<script type="module" src="popup.js"></script></body></html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>RepoSmith</title>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/components.css">
+  <link rel="stylesheet" href="../styles/popup.css">
+</head>
+<body class="rs-popup">
+  <div class="rs-popup-head">
+    <span class="rs-brand__mark" aria-hidden="true" style="display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--rs-accent);color:var(--rs-accent-ink);font-weight:800;font-size:13px">R</span>
+    <h1>RepoSmith</h1>
+  </div>
+  <p class="rs-popup-status" id="status" role="status">Checking connection…</p>
+  <div class="rs-popup-actions">
+    <span id="openMount"></span>
+    <span id="settingsMount"></span>
+    <span id="docsMount"></span>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

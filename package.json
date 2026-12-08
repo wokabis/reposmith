@@ -1,6 +1,6 @@
 {
   "name": "reposmith",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Open-source browser extension: a local-first GitHub studio with WYSIWYG editing, live artifact preview, and a BYOK AI copilot.",
   "license": "MIT",
@@ -9,12 +9,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
-    "check": "node scripts/check.mjs",
-    "typecheck": "tsc -p tsconfig.json",
     "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --extension-only",
+    "test": "node scripts/build.mjs --extension-only && node --test tests/*.test.mjs",
+    "check": "node scripts/build.mjs --extension-only && node scripts/check.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "package": "node scripts/build.mjs --zip",
-    "icons": "node scripts/make-icons.mjs",
     "site:dev": "npm --prefix site run dev",
     "site:build": "npm --prefix site run build"
   },
@@ -37,7 +37,6 @@
     "byok"
   ],
   "devDependencies": {
-    "@types/chrome": "0.3.10",
     "@types/node": "26.6.11",
     "typescript": "7.0.2"
   }

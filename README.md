@@ -59,13 +59,13 @@ Free endpoints are shared, rate-limited and can change model names or require ke
 
 ## Development
 
-Requires Node.js 20+. The extension has **no runtime dependencies** and no bundler. TypeScript is a dev dependency used only for checking JSDoc types (`noEmit`).
+Requires Node.js 20+. The extension is written in strict TypeScript and compiles with `tsc` only — **no runtime dependencies** and no bundler; the output is plain ES modules staged in `build/`.
 
 ```bash
 npm ci            # install the type-checking toolchain
 npm test          # 49 unit tests (node --test)
 npm run check     # syntax, manifests, vendor files, HTML references
-npm run typecheck # JSDoc + tsc --noEmit
+npm run typecheck # strict tsc --noEmit over extension/src
 npm run build     # dist/chrome, dist/firefox, dist/edge
 npm run package   # dist/release/*.zip + SHA256SUMS.txt
 ```

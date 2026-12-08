@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import {
   accumulateToolCalls, chat, executeToolCall, extractCodeBlocks, parseToolArguments,
   runAgent, selectToolDefinitions, testProvider, TOOL_DEFINITIONS,
-} from "../extension/src/lib/ai.js";
-import { getPreset } from "../extension/src/lib/providers.js";
+} from "../build/src/lib/ai.js";
+import { getPreset } from "../build/src/lib/providers.js";
 
 function jsonResponse(body, status = 200, headers = {}) {
   return {

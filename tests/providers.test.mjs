@@ -5,7 +5,7 @@ import {
   PROVIDER_PRESETS, buildChatRequest, buildHeaders, buildImageUrl, buildModelsRequest,
   describeAuth, getPreset, joinUrl, listModelIds, parseHeaderOverrides, redactSecrets,
   resolveProvider, summarizeProvider,
-} from "../extension/src/lib/providers.js";
+} from "../build/src/lib/providers.js";
 
 test("every preset declares an auth policy and a base URL", () => {
   for (const preset of PROVIDER_PRESETS) {

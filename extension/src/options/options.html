@@ -1,28 +1,127 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RepoSmith — Settings</title><link rel="stylesheet" href="../ui.css">
-<style>body{max-width:760px;margin:0 auto;padding:28px 20px 60px}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 24px}section{border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px;background:var(--panel)}h2{font-size:14px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}.row{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:520px){body{padding:20px 12px 48px}section{padding:16px 14px}}</style></head>
-<body>
-<h1>RepoSmith settings</h1><p class="sub">Credentials stay in this browser profile. Nothing is sent to a RepoSmith server — there isn't one.</p>
-<section><h2>GitHub</h2>
-  <div class="field"><label for="token">Personal access token</label><input id="token" class="input" type="password" placeholder="github_pat_…"></div>
-  <p class="hint">Fine-grained token: Contents (Read and write) + Metadata (Read). <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">Create a token</a>.</p>
-  <div class="row"><button id="saveToken" class="btn primary">Save token</button><button id="clearToken" class="btn">Remove</button><span id="tokenState" class="hint"></span></div>
-</section>
-<section><h2>AI provider keys</h2>
-  <p class="hint">One key per provider. Leave blank to use free anonymous tiers where available.</p>
-  <div id="providerKeys"></div>
-  <div class="field" style="margin-top:10px"><label for="customProviders">Custom OpenAI-compatible providers (JSON)</label><textarea id="customProviders" class="input code" rows="5" placeholder='[{"id":"local","name":"Local","baseUrl":"http://localhost:11434/v1","auth":"optional","models":["llama3"]}]'></textarea></div>
-  <button id="saveProviders" class="btn primary">Save providers</button>
-</section>
-<section><h2>Editor</h2>
-  <div class="row"><label class="check"><input id="theme" type="checkbox"> Light theme</label><label class="check"><input id="wrap" type="checkbox"> Word wrap</label></div>
-  <div class="field" style="margin-top:10px"><label for="fontSize">Font size</label><input id="fontSize" class="input" type="number" min="10" max="24"></div>
-  <button id="saveEditor" class="btn primary">Save editor settings</button>
-</section>
-<section><h2>Data</h2>
-  <div class="row"><button id="export" class="btn">Export settings (no secrets)</button><button id="import" class="btn">Import settings</button><input id="importFile" type="file" accept="application/json" class="hidden"></div>
-  <div class="row" style="margin-top:10px"><button id="clearCache" class="btn">Clear repository cache</button><button id="clearAll" class="btn">Clear all extension data</button></div>
-  <p class="hint">Cache: <span id="usage">unknown</span></p>
-</section>
-<script type="module" src="options.js"></script></body></html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>RepoSmith — Settings</title>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/components.css">
+  <link rel="stylesheet" href="../styles/options.css">
+</head>
+<body class="rs-options">
+  <div class="rs-options-shell">
+    <header class="rs-options-head">
+      <h1>RepoSmith settings</h1>
+      <p>Credentials stay in this browser profile. Nothing is sent to a RepoSmith server — there isn't one.</p>
+    </header>
+
+    <section class="rs-card" aria-labelledby="secGithub">
+      <div class="rs-card__head">
+        <h2 id="secGithub">GitHub</h2>
+        <p>Fine-grained token: Contents (Read and write) + Metadata (Read). <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">Create a token</a>.</p>
+      </div>
+      <div class="rs-field">
+        <label class="rs-label" for="token">Personal access token</label>
+        <input id="token" class="rs-input rs-input--mono" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="rs-row">
+        <span id="saveTokenMount"></span>
+        <span id="clearTokenMount"></span>
+        <span class="rs-hint" id="tokenState"></span>
+      </div>
+    </section>
+
+    <section class="rs-card" aria-labelledby="secAi">
+      <div class="rs-card__head">
+        <h2 id="secAi">AI providers</h2>
+        <p>One key per provider, stored only in this browser. Leave blank to use free anonymous tiers where available.</p>
+      </div>
+      <div class="rs-stack" id="providerKeys"></div>
+      <div class="rs-field">
+        <label class="rs-label" for="customProviders">Custom OpenAI-compatible providers <span class="rs-label__optional">(JSON)</span></label>
+        <textarea id="customProviders" class="rs-textarea rs-textarea--mono" rows="6" placeholder='[{"id":"local","name":"Local","baseUrl":"http://localhost:11434/v1","auth":"optional","models":["llama3"]}]' spellcheck="false"></textarea>
+        <p class="rs-hint">Each entry needs an <code>id</code> and an HTTPS <code>baseUrl</code> (HTTP is allowed only for localhost). Keys for custom providers are saved in the copilot panel.</p>
+      </div>
+      <div class="rs-row"><span id="saveProvidersMount"></span></div>
+    </section>
+
+    <section class="rs-card" aria-labelledby="secEditor">
+      <div class="rs-card__head">
+        <h2 id="secEditor">Editor</h2>
+        <p>Appearance and editing behaviour for the studio.</p>
+      </div>
+      <div class="rs-grid-2">
+        <div class="rs-field">
+          <label class="rs-label" for="themeSelect">Theme</label>
+          <span class="rs-select" style="display:block">
+            <select id="themeSelect" class="rs-select__control">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="system">System</option>
+            </select>
+          </span>
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="densitySelect">Density</label>
+          <span class="rs-select" style="display:block">
+            <select id="densitySelect" class="rs-select__control">
+              <option value="comfortable">Comfortable</option>
+              <option value="compact">Compact</option>
+            </select>
+          </span>
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="previewSelect">Default preview</label>
+          <span class="rs-select" style="display:block">
+            <select id="previewSelect" class="rs-select__control">
+              <option value="split">Split</option>
+              <option value="editor">Editor only</option>
+              <option value="preview">Preview only</option>
+            </select>
+          </span>
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="fontSize">Font size</label>
+          <input id="fontSize" class="rs-input" type="number" min="10" max="24" step="1">
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="tabSize">Tab size</label>
+          <input id="tabSize" class="rs-input" type="number" min="1" max="8" step="1">
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="cacheAge">Cache max age (minutes)</label>
+          <input id="cacheAge" class="rs-input" type="number" min="0" max="1440" step="5">
+        </div>
+      </div>
+      <div class="rs-row">
+        <span id="wrapMount"></span>
+        <span id="autoCloseMount"></span>
+        <span id="wysiwygMount"></span>
+        <span id="confirmCommitsMount"></span>
+      </div>
+      <div class="rs-row"><span id="saveEditorMount"></span><span class="rs-hint" id="editorSavedHint"></span></div>
+    </section>
+
+    <section class="rs-card" aria-labelledby="secData">
+      <div class="rs-card__head">
+        <h2 id="secData">Data</h2>
+        <p>Cache: <span id="usage">unknown</span>. Exported settings never contain tokens or API keys.</p>
+      </div>
+      <div class="rs-row">
+        <span id="exportMount"></span>
+        <span id="importMount"></span>
+        <input id="importFile" type="file" accept="application/json" class="rs-hidden" aria-hidden="true" tabindex="-1">
+      </div>
+      <div class="rs-row">
+        <span id="clearCacheMount"></span>
+        <span id="clearAllMount"></span>
+      </div>
+    </section>
+
+    <p class="rs-options-foot">RepoSmith · local-first · no backend, no telemetry</p>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

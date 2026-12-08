@@ -5,7 +5,7 @@ import {
   normalizePath, isSafeRepoPath, joinPath, dirname, basename, extname,
   detectLanguage, isBinaryPath, looksBinary, listDirectories, listDirectoriesUnder,
   filesInDirectory, filesUnder, fuzzyScore, formatBytes, comparePaths, clamp,
-} from "../extension/src/lib/paths.js";
+} from "../build/src/lib/paths.js";
 
 test("normalizePath cleans separators, dots and duplicate slashes", () => {
   assert.equal(normalizePath("./src//lib/./github.js"), "src/lib/github.js");

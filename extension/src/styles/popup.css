@@ -1,0 +1,11 @@
+/* Popup page (300px action popup). */
+
+body.rs-popup { width: 300px; padding: var(--rs-space-5); }
+
+.rs-popup-head { display: flex; align-items: center; gap: var(--rs-space-3); margin-bottom: var(--rs-space-3); }
+.rs-popup-head h1 { font-size: var(--rs-text-md); }
+
+.rs-popup-status { color: var(--rs-text-2); font-size: var(--rs-text-sm); margin-bottom: var(--rs-space-5); line-height: var(--rs-leading-snug); }
+
+.rs-popup-actions { display: grid; gap: var(--rs-space-2); }
+.rs-popup-actions .rs-btn, .rs-popup-actions a.rs-btn { width: 100%; text-decoration: none; }

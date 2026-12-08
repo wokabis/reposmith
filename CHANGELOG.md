@@ -4,11 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-08
+
+### Added
+
+- Full TypeScript rewrite of the extension: strict-mode `.ts` sources under `extension/src` compile with `tsc` (no bundler, no runtime dependencies) to plain ES modules in `build/`, which is staged as a loadable unpacked extension.
+- A token-based design system (`extension/src/styles/`) with semantic light/dark/system themes, density settings, forced-colors and reduced-motion support, plus a typed component library (`extension/src/ui/`): buttons, fields, switches, segmented controls, ARIA comboboxes, native dialogs, menus, toasts, tooltips, a keyboard-navigable file tree and a ⌘K command palette.
+- Editor power features: command palette (⌘K), quick open (⌘P), shortcuts dialog (?), resizable sidebar and copilot panels (persisted), rich-text Markdown editing mode, auto-close brackets, and a redesigned status bar with API quota.
+- Manifest version is now injected from `package.json` at build time, so shipped manifests always match the package version.
+
 ### Changed
 
-- The extension sources are type-checked with TypeScript over JSDoc (`allowJs`/`checkJs`, `noEmit`); `npm run typecheck` now runs in CI and the release workflow. The shipped extension is still plain ES modules with no bundler.
 - Marketing site, documentation, privacy and terms moved from hand-written HTML to a Next.js 16 app with Tailwind CSS and a static export (`site/out`); the Pages workflow builds and publishes it.
 - Added a generated 1200×630 social preview image, canonical URLs, sitemap and robots metadata for the site.
+- Tests now run against the compiled output in `build/`; `npm run check` validates the compiled artifact instead of the sources.
 
 ## [1.0.2] - 2026-12-08
 

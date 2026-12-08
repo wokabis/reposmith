@@ -1,12 +1,16 @@
 /**
  * Dependency-free syntax highlighter for the editor overlay.
- * Produces HTML with `tok-*` spans; every token is HTML-escaped first.
+ *
+ * Produces HTML with `tok-*` spans; every token is HTML-escaped first, so the
+ * output is safe to assign to `innerHTML` for any input.
  */
 
-const HTML_ESCAPE = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const HTML_ESCAPE: Readonly<Record<string, string>> = {
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+};
 
-export function escapeHtml(text) {
-  return String(text ?? "").replace(/[&<>"]/g, (char) => HTML_ESCAPE[char]);
+export function escapeHtml(text: unknown): string {
+  return String(text ?? "").replace(/[&<>"]/g, (char) => HTML_ESCAPE[char] ?? char);
 }
 
 const JS_KEYWORDS =
@@ -17,7 +21,10 @@ const SH_KEYWORDS = "if|then|else|elif|fi|for|while|do|done|case|esac|function|i
 const SQL_KEYWORDS =
   "select|from|where|insert|into|values|update|set|delete|create|table|alter|drop|index|view|join|left|right|inner|outer|on|group|by|order|having|limit|offset|union|all|distinct|as|and|or|not|null|primary|key|references|constraint|default|unique|begin|commit|rollback|grant|with|recursive";
 
-const RULES = {
+type Rule = readonly [type: string, pattern: RegExp];
+type RuleSet = readonly Rule[];
+
+const RULES: Readonly<Record<string, RuleSet>> = {
   javascript: [
     ["comment", /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
     ["string", /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/],
@@ -100,22 +107,31 @@ const RULES = {
   ],
 };
 
-const matcherCache = new Map();
+interface Matcher {
+  regex: RegExp;
+  rules: RuleSet;
+}
 
-function matcherFor(language) {
-  if (matcherCache.has(language)) return matcherCache.get(language);
-  const rules = RULES[language] || [];
-  if (rules.length === 0) return null;
+const matcherCache = new Map<string, Matcher | null>();
+
+function matcherFor(language: string): Matcher | null {
+  const cached = matcherCache.get(language);
+  if (cached !== undefined) return cached;
+  const rules = RULES[language] ?? [];
+  if (rules.length === 0) {
+    matcherCache.set(language, null);
+    return null;
+  }
   const source = rules.map(([, pattern]) => `(${pattern.source})`).join("|");
   const flags = rules.some(([, pattern]) => pattern.flags.includes("m")) ? "gm" : "g";
-  const entry = { regex: new RegExp(source, flags), rules };
+  const entry: Matcher = { regex: new RegExp(source, flags), rules };
   matcherCache.set(language, entry);
   return entry;
 }
 
 const MAX_HIGHLIGHT_CHARS = 250_000;
 
-export function highlightToHtml(code, language = "text") {
+export function highlightToHtml(code: unknown, language = "text"): string {
   const text = String(code ?? "");
   if (!text) return "";
   if (text.length > MAX_HIGHLIGHT_CHARS) return escapeHtml(text);
@@ -126,7 +142,7 @@ export function highlightToHtml(code, language = "text") {
   let output = "";
   let lastIndex = 0;
   regex.lastIndex = 0;
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
     if (match[0].length === 0) {
       regex.lastIndex += 1;
@@ -136,7 +152,7 @@ export function highlightToHtml(code, language = "text") {
     let type = "text";
     for (let index = 0; index < rules.length; index += 1) {
       if (match[index + 1] !== undefined) {
-        type = rules[index][0];
+        type = rules[index]?.[0] ?? "text";
         break;
       }
     }
@@ -147,7 +163,7 @@ export function highlightToHtml(code, language = "text") {
   return output;
 }
 
-export function countLines(text) {
+export function countLines(text: string): number {
   if (!text) return 1;
   return text.split("\n").length;
 }

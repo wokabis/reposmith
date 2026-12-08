@@ -5,7 +5,7 @@ import {
   GithubClient, GithubError, buildTreeEntries, decodeBase64Utf8, encodeUtf8Base64,
   encodePath, encodeBranch, flattenTree, joinUrl, mapGithubError, toRepoSummary,
   validateRepoName,
-} from "../extension/src/lib/github.js";
+} from "../build/src/lib/github.js";
 
 function createFakeFetch(handler) {
   const calls = [];

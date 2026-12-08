@@ -1,7 +1,7 @@
 /**
  * Pure path, language and text utilities shared by the editor, the AI tools and
- * the build scripts. No browser APIs are used here so the module is testable in
- * Node.
+ * the tests. No browser APIs are used here, so the module runs unchanged in
+ * Node, a worker or the extension pages.
  */
 
 const BINARY_EXTENSIONS = new Set([
@@ -13,7 +13,7 @@ const BINARY_EXTENSIONS = new Set([
   "wasm", "class", "jar", "exe", "dll", "so", "dylib",
 ]);
 
-const LANGUAGE_BY_EXTENSION = {
+const LANGUAGE_BY_EXTENSION: Readonly<Record<string, string>> = {
   js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript",
   ts: "typescript", mts: "typescript", cts: "typescript", tsx: "typescript",
   json: "json", jsonc: "json", webmanifest: "json", har: "json",
@@ -23,14 +23,14 @@ const LANGUAGE_BY_EXTENSION = {
   yaml: "yaml", yml: "yaml",
   py: "python", pyi: "python",
   rb: "ruby", go: "go", rs: "rust", java: "java", kt: "kotlin",
-  php: "php", cs: "csharp", c: "c", h: "c", cpp: "cpp", cc: "cpp", hpp: "cpp",
-  sh: "shell", bash: "shell", zsh: "shell",
+  php: "php", swift: "swift", c: "c", h: "c", cc: "cpp", cpp: "cpp", hpp: "cpp",
+  cs: "csharp", sh: "shell", bash: "shell", zsh: "shell",
   sql: "sql", xml: "xml", svg: "svg", toml: "toml", ini: "ini", cfg: "ini",
   csv: "table", tsv: "table",
   vue: "html", svelte: "html", astro: "html",
 };
 
-const SPECIAL_FILENAMES = {
+const SPECIAL_FILENAMES: Readonly<Record<string, string>> = {
   dockerfile: "dockerfile",
   makefile: "makefile",
   license: "text",
@@ -47,12 +47,12 @@ const SPECIAL_FILENAMES = {
  * Normalise a repository-relative path. Returns "" when the path would escape
  * the repository root or is otherwise unusable.
  */
-export function normalizePath(input) {
+export function normalizePath(input: unknown): string {
   if (typeof input !== "string") return "";
-  let value = input.replace(/\\/g, "/").trim();
+  const value = input.replace(/\\/g, "/").trim();
   if (!value || value.includes("\0")) return "";
 
-  const parts = [];
+  const parts: string[] = [];
   for (const segment of value.split("/")) {
     if (!segment || segment === ".") continue;
     if (segment === "..") {
@@ -70,69 +70,68 @@ export function normalizePath(input) {
 }
 
 /** True when the path is safe to use with the GitHub contents/tree APIs. */
-export function isSafeRepoPath(input) {
+export function isSafeRepoPath(input: unknown): boolean {
   const normalized = normalizePath(input);
   return Boolean(normalized) && !normalized.split("/").some((part) => part === ".." || part === ".git");
 }
 
-export function joinPath(directory, name) {
+export function joinPath(directory: string, name: string): string {
   return normalizePath(`${directory || ""}/${name || ""}`);
 }
 
-export function dirname(input) {
+export function dirname(input: string): string {
   const path = normalizePath(input);
   if (!path) return "";
   const index = path.lastIndexOf("/");
   return index === -1 ? "" : path.slice(0, index);
 }
 
-export function basename(input) {
+export function basename(input: string): string {
   const path = normalizePath(input);
   if (!path) return "";
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
 /** Lowercase extension including the dot, or "" for dotfiles and extension-less files. */
-export function extname(input) {
+export function extname(input: string): string {
   const base = basename(input);
   const index = base.lastIndexOf(".");
   if (index <= 0) return "";
   return base.slice(index).toLowerCase();
 }
 
-export function detectLanguage(input) {
+export function detectLanguage(input: string): string {
   const base = basename(input).toLowerCase();
   const special = SPECIAL_FILENAMES[base];
   if (special) return special;
   const extension = extname(base).slice(1);
-  return LANGUAGE_BY_EXTENSION[extension] || "text";
+  return LANGUAGE_BY_EXTENSION[extension] ?? "text";
 }
 
-export function isBinaryPath(input) {
-  const extension = extname(input).slice(1);
-  return BINARY_EXTENSIONS.has(extension);
+export function isBinaryPath(input: string): boolean {
+  return BINARY_EXTENSIONS.has(extname(input).slice(1));
 }
 
 /** Heuristic used before decoding API payloads: NUL bytes or many control characters mean binary. */
-export function looksBinary(text) {
+export function looksBinary(text: unknown): boolean {
   if (typeof text !== "string" || text.length === 0) return false;
   if (text.includes("\0")) return true;
   const sample = text.slice(0, 4096);
   let control = 0;
   for (const char of sample) {
-    const code = char.codePointAt(0);
+    const code = char.codePointAt(0) ?? 0;
     if (code < 32 && char !== "\n" && char !== "\r" && char !== "\t") control += 1;
   }
   return sample.length > 0 && control / sample.length > 0.08;
 }
 
-export function isEditablePath(input) {
+export function isEditablePath(input: string): boolean {
   return isSafeRepoPath(input) && !isBinaryPath(input);
 }
 
 /** Every directory mentioned by a set of file paths, sorted with shallow folders first. */
-export function listDirectories(paths) {
-  const directories = new Set();
+export function listDirectories(paths: readonly string[]): string[] {
+  const directories = new Set<string>();
   for (const raw of paths) {
     const path = normalizePath(raw);
     if (!path) continue;
@@ -148,7 +147,7 @@ export function listDirectories(paths) {
 }
 
 /** Directories strictly below `root` ("" means the repository root). */
-export function listDirectoriesUnder(paths, root = "") {
+export function listDirectoriesUnder(paths: readonly string[], root = ""): string[] {
   const prefix = normalizePath(root);
   return listDirectories(paths).filter((directory) =>
     prefix ? directory.startsWith(`${prefix}/`) : Boolean(directory),
@@ -156,9 +155,9 @@ export function listDirectoriesUnder(paths, root = "") {
 }
 
 /** Files directly inside a directory (not recursive). */
-export function filesInDirectory(paths, directory = "") {
+export function filesInDirectory(paths: readonly string[], directory = ""): string[] {
   const prefix = normalizePath(directory);
-  const results = [];
+  const results: string[] = [];
   for (const raw of paths) {
     const path = normalizePath(raw);
     if (!path) continue;
@@ -168,7 +167,7 @@ export function filesInDirectory(paths, directory = "") {
 }
 
 /** Files inside a directory and all of its descendants. */
-export function filesUnder(paths, directory = "") {
+export function filesUnder(paths: readonly string[], directory = ""): string[] {
   const prefix = normalizePath(directory);
   return paths
     .map(normalizePath)
@@ -176,8 +175,8 @@ export function filesUnder(paths, directory = "") {
     .sort(comparePaths);
 }
 
-/** Fuzzy matching used by the cascading repository/folder/file selectors. */
-export function fuzzyScore(query, text) {
+/** Fuzzy matching used by quick open and the cascading repository selectors. */
+export function fuzzyScore(query: string, text: string): number {
   if (!query) return 1;
   const haystack = String(text || "").toLowerCase();
   const needle = String(query).toLowerCase().trim();
@@ -202,14 +201,14 @@ export function fuzzyScore(query, text) {
   return Math.max(5, 30 - Math.max(0, haystack.length - needle.length * 3));
 }
 
-export function comparePaths(a, b) {
-  const depth = (value) => (value ? value.split("/").length : 0);
+export function comparePaths(a: string, b: string): number {
+  const depth = (value: string): number => (value ? value.split("/").length : 0);
   const depthDelta = depth(a) - depth(b);
   if (depthDelta !== 0) return depthDelta;
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 }
 
-export function formatBytes(bytes) {
+export function formatBytes(bytes: unknown): string {
   const value = Number(bytes);
   if (!Number.isFinite(value) || value < 0) return "—";
   if (value < 1024) return `${value} B`;
@@ -223,21 +222,21 @@ export function formatBytes(bytes) {
   return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
-export function truncateMiddle(value, maxLength = 48) {
+export function truncateMiddle(value: unknown, maxLength = 48): string {
   const text = String(value ?? "");
   if (text.length <= maxLength) return text;
   const keep = Math.max(1, Math.floor((maxLength - 1) / 2));
   return `${text.slice(0, keep)}…${text.slice(-keep)}`;
 }
 
-export function parseJson(text, fallback = null) {
+export function parseJson(text: string, fallback: unknown = null): unknown {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text) as unknown;
   } catch {
     return fallback;
   }
 }
 
-export function clamp(value, min, max) {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

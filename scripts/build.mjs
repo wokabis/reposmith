@@ -1,13 +1,20 @@
-#!/usrr/bin/env node
+#!/usr/bin/env node
 /**
- * Build browser-specific extension packages.
- *   node scripts/build.mjs          -> dist/{chrome,firefox,edge}
- *   node scripts/build.mjs --zip    -> dist/release/*.zip + SHA256SUMS.txt
- * No dependencies: files are copied, manifests are transformed, zips are made
- * with Python's stdlib (available on all CI runners).
+ * Build the extension.
+ *
+ * TypeScript sources compile to plain ES modules with `tsc` — there is no
+ * bundler and no runtime dependency. Static files (manifest, HTML, CSS, icons,
+ * vendored libraries) are copied alongside the compiled output so `build/` is
+ * a complete, loadable extension.
+ *
+ *   node scripts/build.mjs                   -> build/ + dist/{chrome,edge,firefox}
+ *   node scripts/build.mjs --extension-only  -> build/ only (used by tests)
+ *   node scripts/build.mjs --zip             -> also dist/release/*.zip + SHA256SUMS.txt
  */
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync,
+} from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -15,18 +22,24 @@ import zlib from "node:zlib";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const EXT = join(ROOT, "extension");
+const BUILD = join(ROOT, "build");
 const DIST = join(ROOT, "dist");
 const RELEASE = join(DIST, "release");
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-const targets = {
+const SKIP_EXTENSIONS = new Set([".ts", ".tsbuildinfo"]);
+const SKIP_NAMES = new Set(["tsconfig.json", ".DS_Store"]);
+
+export const targets = {
   chrome: (manifest) => manifest,
-  edge: (manifest) => ({ ...manifest, name: manifest.name.replace("RepoSmith", "RepoSmith") }),
+  edge: (manifest) => ({ ...manifest, short_name: "RepoSmith" }),
   firefox: (manifest) => {
-    const { service_worker, ...background } = manifest.background || {};
+    const background = manifest.background?.service_worker
+      ? { scripts: [manifest.background.service_worker] }
+      : manifest.background;
     return {
       ...manifest,
-      background: { scripts: ["src/background.js"] },
+      background,
       browser_specific_settings: {
         gecko: { id: "reposmith@wokabis.github.io", strict_min_version: "115.0" },
       },
@@ -34,7 +47,7 @@ const targets = {
   },
 };
 
-function pngSolid(size, [r, g, b]) {
+export function pngSolid(size, [r, g, b]) {
   const raw = Buffer.alloc((size * 4 + 1) * size);
   for (let y = 0; y < size; y += 1) {
     const row = y * (size * 4 + 1);
@@ -79,7 +92,8 @@ function pngSolid(size, [r, g, b]) {
   ]);
 }
 
-function ensureIcons() {
+/** Create placeholder icons only when a real icon is missing. */
+export function ensureIcons() {
   const dir = join(EXT, "assets", "icons");
   mkdirSync(dir, { recursive: true });
   for (const size of [16, 32, 48, 128]) {
@@ -88,40 +102,76 @@ function ensureIcons() {
   }
 }
 
-function copyExtension(target, transform) {
+function compileTypeScript() {
+  const tsc = join(ROOT, "node_modules", "typescript", "bin", "tsc");
+  if (!existsSync(tsc)) throw new Error("TypeScript is not installed. Run `npm install` first.");
+  execFileSync(process.execPath, [tsc, "-p", join(ROOT, "tsconfig.build.json")], { stdio: "inherit" });
+}
+
+/** Copy every non-TypeScript file so build/ is a complete extension. */
+function copyStatic(from = EXT, to = BUILD) {
+  for (const name of readdirSync(from)) {
+    if (SKIP_NAMES.has(name) || SKIP_EXTENSIONS.has(name.slice(name.lastIndexOf(".")))) continue;
+    const source = join(from, name);
+    const destination = join(to, name);
+    if (statSync(source).isDirectory()) {
+      mkdirSync(destination, { recursive: true });
+      copyStatic(source, destination);
+    } else {
+      mkdirSync(dirname(destination), { recursive: true });
+      cpSync(source, destination);
+    }
+  }
+}
+
+export function buildExtension() {
+  ensureIcons();
+  rmSync(BUILD, { recursive: true, force: true });
+  mkdirSync(BUILD, { recursive: true });
+  compileTypeScript();
+  copyStatic();
+  return BUILD;
+}
+
+function emitManifest(target, destination) {
+  const base = JSON.parse(readFileSync(join(BUILD, "manifest.json"), "utf8"));
+  const manifest = targets[target]({ ...base, version: pkg.version });
+  writeFileSync(join(destination, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+function copyTarget(target) {
   const out = join(DIST, target);
   rmSync(out, { recursive: true, force: true });
-  cpSync(EXT, out, { recursive: true });
-  const base = JSON.parse(readFileSync(join(EXT, "manifest.json"), "utf8"));
-  writeFileSync(join(out, "manifest.json"), JSON.stringify(transform(base), null, 2) + "\n");
+  cpSync(BUILD, out, { recursive: true });
+  emitManifest(target, out);
   return out;
 }
 
 function zipDirectory(source, destination) {
   execFileSync("python3", ["-c", `
-import sys, zipfile, os
+import os, sys, zipfile
 source, destination = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
     for root, dirs, files in os.walk(source):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        for name in files:
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(files):
             full = os.path.join(root, name)
             archive.write(full, os.path.relpath(full, source))
 `, source, destination], { stdio: "inherit" });
 }
 
 function main() {
+  const extensionOnly = process.argv.includes("--extension-only");
   const zip = process.argv.includes("--zip");
-  ensureIcons();
+
+  buildExtension();
+  console.log(`✓ compiled TypeScript and staged ${relative(ROOT, BUILD)}/`);
+  if (extensionOnly) return;
+
   rmSync(DIST, { recursive: true, force: true });
   mkdirSync(DIST, { recursive: true });
-
-  const built = [];
-  for (const [name, transform] of Object.entries(targets)) {
-    const out = copyExtension(name, transform);
-    built.push({ name, out });
-    console.log(`✓ built ${name} -> ${join("dist", name)}`);
-  }
+  const built = Object.keys(targets).map((name) => ({ name, out: copyTarget(name) }));
+  for (const { name } of built) console.log(`✓ built ${name} -> dist/${name}`);
 
   if (!zip) return;
   mkdirSync(RELEASE, { recursive: true });
@@ -138,4 +188,3 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
-export { pngSolid, ensureIcons, targets };

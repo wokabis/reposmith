@@ -8,28 +8,9 @@
  * rate limits at any time.
  */
 
-/**
- * @typedef {Object} Provider
- * @property {string} id
- * @property {string} name
- * @property {string} [badge]
- * @property {string} baseUrl
- * @property {string} [chatPath]
- * @property {string} [modelsUrl]
- * @property {string} [modelsPath]
- * @property {string} [auth]
- * @property {string[]} [models]
- * @property {string} [defaultModel]
- * @property {string} [docsUrl]
- * @property {{ tools?: boolean, streaming?: boolean, images?: boolean }} [supports]
- * @property {string} [imageEndpoint]
- * @property {any} [verified]
- * @property {string} [notes]
- * @property {string} [keyHeader]
- * @property {string} [keyPrefix]
- */
+import type { AuthPolicy, CustomProviderConfig, Provider, ToolDefinition } from "../types.js";
 
-export const PROVIDER_PRESETS = [
+export const PROVIDER_PRESETS: readonly Provider[] = [
   {
     id: "pollinations",
     name: "Pollinations",
@@ -163,25 +144,21 @@ export const PROVIDER_PRESETS = [
 
 export const DEFAULT_PROVIDER_ID = "pollinations";
 
-/**
- * @param {string} providerId
- * @returns {Provider|null}
- */
-export function getPreset(providerId) {
-  return PROVIDER_PRESETS.find((provider) => provider.id === providerId) || null;
+export function getPreset(providerId: string): Provider | null {
+  return PROVIDER_PRESETS.find((provider) => provider.id === providerId) ?? null;
+}
+
+export interface ResolveProviderOptions {
+  customProviders?: readonly Partial<CustomProviderConfig>[];
+  overrides?: Partial<Provider>;
 }
 
 /** Merge a preset with user overrides (custom base URL, model, key header, …). */
-/**
- * @param {string} providerId
- * @param {{ customProviders?: any[], overrides?: Record<string, any> }} [options]
- * @returns {Provider}
- */
-export function resolveProvider(providerId, { customProviders = [], overrides = {} } = {}) {
+export function resolveProvider(providerId: string, { customProviders = [], overrides = {} }: ResolveProviderOptions = {}): Provider {
   const custom = customProviders.find((provider) => provider.id === providerId);
-  const base = custom
+  const base: Provider = custom
     ? {
-      id: custom.id,
+      id: custom.id ?? providerId,
       name: custom.name || "Custom endpoint",
       baseUrl: custom.baseUrl || "",
       chatPath: custom.chatPath || "/chat/completions",
@@ -197,21 +174,17 @@ export function resolveProvider(providerId, { customProviders = [], overrides = 
       verified: undefined,
       badge: "Custom",
     }
-    : getPreset(providerId) || getPreset("custom");
+    : getPreset(providerId) ?? getPreset("custom")!;
 
   return {
     ...base,
     ...overrides,
-    supports: { ...base.supports, ...(overrides.supports || {}) },
+    supports: { ...base.supports, ...(overrides.supports ?? {}) },
     verified: overrides.verified === undefined ? base.verified : overrides.verified,
   };
 }
 
-/**
- * @param {Provider|null} [provider]
- * @returns {string}
- */
-export function describeAuth(provider) {
+export function describeAuth(provider: Provider | null | undefined): string {
   if (!provider || provider.auth === "none") return "No API key needed";
   if (provider.auth === "required") return "API key required";
   return "API key optional";
@@ -235,33 +208,35 @@ const FORBIDDEN_HEADERS = new Set([
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
 const MAX_HEADER_COUNT = 20;
 
+export interface HeaderParseResult {
+  ok: boolean;
+  headers: Record<string, string>;
+  errors: string[];
+}
+
 /**
  * Parse user-supplied extra headers (JSON object). Rejects anything that could
  * corrupt the request or smuggle headers (CR/LF, reserved names, oversize).
  */
-/**
- * @param {string} [text]
- * @returns {{ ok: boolean, headers: Record<string, string>, errors: string[] }}
- */
-export function parseHeaderOverrides(text) {
+export function parseHeaderOverrides(text?: string): HeaderParseResult {
   if (!text || !String(text).trim()) return { ok: true, headers: {}, errors: [] };
-  let parsed;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (error) {
+  } catch {
     return { ok: false, headers: {}, errors: ["Headers must be a JSON object, e.g. {\"X-Title\": \"RepoSmith\"}."] };
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { ok: false, headers: {}, errors: ["Headers must be a JSON object."] };
   }
 
-  const entries = Object.entries(parsed);
+  const entries = Object.entries(parsed as Record<string, unknown>);
   if (entries.length > MAX_HEADER_COUNT) {
     return { ok: false, headers: {}, errors: [`Use at most ${MAX_HEADER_COUNT} custom headers.`] };
   }
 
-  const headers = {};
-  const errors = [];
+  const headers: Record<string, string> = {};
+  const errors: string[] = [];
   for (const [rawName, rawValue] of entries) {
     const name = String(rawName).trim();
     const value = String(rawValue ?? "");
@@ -286,23 +261,20 @@ export function parseHeaderOverrides(text) {
   return { ok: errors.length === 0, headers, errors };
 }
 
-/**
- * @param {Record<string, string>} headers
- * @param {string} name
- * @returns {boolean}
- */
-export function hasHeader(headers, name) {
+export function hasHeader(headers: Record<string, string>, name: string): boolean {
   const target = String(name).toLowerCase();
   return Object.keys(headers || {}).some((key) => key.toLowerCase() === target);
 }
 
+export interface BuildHeadersOptions {
+  provider?: Provider | null;
+  apiKey?: string;
+  extraHeaders?: Record<string, string>;
+}
+
 /** Merge base headers, user overrides and the provider's credential. */
-/**
- * @param {{ provider?: Provider|null, apiKey?: string, extraHeaders?: Record<string, string> }} [options]
- * @returns {Record<string, string>}
- */
-export function buildHeaders({ provider, apiKey = "", extraHeaders = {} } = {}) {
-  const headers = {
+export function buildHeaders({ provider, apiKey = "", extraHeaders = {} }: BuildHeadersOptions = {}): Record<string, string> {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
   };
@@ -321,7 +293,7 @@ export function buildHeaders({ provider, apiKey = "", extraHeaders = {} } = {}) 
   return headers;
 }
 
-export function joinUrl(baseUrl, path) {
+export function joinUrl(baseUrl: string, path?: string): string {
   const base = String(baseUrl || "").trim().replace(/\/+$/, "");
   if (!base) throw new Error("The provider has no base URL.");
   if (!path) return base;
@@ -329,9 +301,27 @@ export function joinUrl(baseUrl, path) {
   return `${base}/${String(path).replace(/^\/+/, "")}`;
 }
 
-/**
- * @param {{ provider: Provider, apiKey?: string, model: string, messages: any[], tools?: any[], stream?: boolean, temperature?: number, maxTokens?: number, extraHeaders?: Record<string, string> }} options
- */
+export interface ChatRequestOptions {
+  provider: Provider;
+  apiKey?: string;
+  model: string;
+  messages: unknown[];
+  tools?: readonly ToolDefinition[];
+  stream?: boolean;
+  temperature?: number;
+  maxTokens?: number;
+  extraHeaders?: Record<string, string>;
+}
+
+export interface ChatRequestBody {
+  model: string;
+  messages: unknown[];
+  stream: boolean;
+  tools?: readonly ToolDefinition[];
+  temperature?: number;
+  max_tokens?: number;
+}
+
 export function buildChatRequest({
   provider,
   apiKey = "",
@@ -342,20 +332,20 @@ export function buildChatRequest({
   temperature,
   maxTokens,
   extraHeaders = {},
-}) {
+}: ChatRequestOptions): { url: string; headers: Record<string, string>; body: ChatRequestBody } {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("At least one message is required.");
   }
   if (!String(model || "").trim()) throw new Error("Choose a model before sending.");
 
-  const body = {
+  const body: ChatRequestBody = {
     model: String(model).trim(),
     messages,
     stream: Boolean(stream),
   };
   if (Array.isArray(tools) && tools.length > 0) body.tools = tools;
-  if (Number.isFinite(temperature)) body.temperature = Math.max(0, Math.min(2, temperature));
-  if (Number.isFinite(maxTokens) && maxTokens > 0) body.max_tokens = Math.round(maxTokens);
+  if (typeof temperature === "number" && Number.isFinite(temperature)) body.temperature = Math.max(0, Math.min(2, temperature));
+  if (typeof maxTokens === "number" && Number.isFinite(maxTokens) && maxTokens > 0) body.max_tokens = Math.round(maxTokens);
 
   return {
     url: joinUrl(provider.baseUrl, provider.chatPath ?? "/chat/completions"),
@@ -364,32 +354,37 @@ export function buildChatRequest({
   };
 }
 
-/**
- * @param {{ provider: Provider, apiKey?: string, extraHeaders?: Record<string, string> }} options
- */
-export function buildModelsRequest({ provider, apiKey = "", extraHeaders = {} }) {
+export function buildModelsRequest({ provider, apiKey = "", extraHeaders = {} }: BuildHeadersOptions & { provider: Provider }): { url: string; headers: Record<string, string> } {
   const url = provider.modelsUrl || joinUrl(provider.baseUrl, provider.modelsPath ?? "/models");
   return { url, headers: buildHeaders({ provider, apiKey, extraHeaders }) };
 }
 
 /** Normalise the many shapes an OpenAI-compatible /models endpoint may return. */
-/**
- * @param {any} data
- * @returns {string[]}
- */
-export function listModelIds(data) {
-  const items = Array.isArray(data) ? data : data?.data;
+export function listModelIds(data: unknown): string[] {
+  const record = data as { data?: unknown } | null;
+  const items = Array.isArray(data) ? data : record?.data;
   if (!Array.isArray(items)) return [];
   return items
-    .map((item) => (typeof item === "string" ? item : item?.id || item?.name))
-    .filter((value) => typeof value === "string" && value.trim())
+    .map((item: unknown) => {
+      if (typeof item === "string") return item;
+      const entry = item as { id?: unknown; name?: unknown } | null;
+      return typeof entry?.id === "string" ? entry.id : typeof entry?.name === "string" ? entry.name : "";
+    })
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     .map((value) => value.trim());
 }
 
-/**
- * @param {{ prompt?: string, width?: number, height?: number, seed?: string|number, model?: string, safe?: boolean, nologo?: boolean, enhance?: boolean }} [options]
- * @returns {string}
- */
+export interface ImageUrlOptions {
+  prompt?: string;
+  width?: number;
+  height?: number;
+  seed?: string | number;
+  model?: string;
+  safe?: boolean;
+  nologo?: boolean;
+  enhance?: boolean;
+}
+
 export function buildImageUrl({
   prompt,
   width = 1024,
@@ -399,10 +394,10 @@ export function buildImageUrl({
   safe = true,
   nologo = true,
   enhance = false,
-} = {}) {
+}: ImageUrlOptions = {}): string {
   const text = String(prompt || "").trim();
   if (!text) throw new Error("Describe the image you want to generate.");
-  const clampDimension = (value, fallback) => {
+  const clampDimension = (value: number | undefined, fallback: number): number => {
     const number = Math.round(Number(value));
     if (!Number.isFinite(number)) return fallback;
     return Math.min(2048, Math.max(16, number));
@@ -420,12 +415,7 @@ export function buildImageUrl({
 }
 
 /** Replace known secrets in a string before it is shown in logs or the UI. */
-/**
- * @param {string} [text]
- * @param {string[]} [secrets]
- * @returns {string}
- */
-export function redactSecrets(text, secrets = []) {
+export function redactSecrets(text: unknown, secrets: readonly string[] = []): string {
   let output = String(text ?? "");
   for (const secret of secrets) {
     const value = String(secret || "").trim();
@@ -434,14 +424,13 @@ export function redactSecrets(text, secrets = []) {
   return output;
 }
 
-/**
- * @param {Provider|null} [provider]
- * @returns {string}
- */
-export function summarizeProvider(provider) {
+export function summarizeProvider(provider: Provider | null | undefined): string {
   if (!provider) return "";
   const auth = describeAuth(provider);
-  const verified = provider.verified;
-  if (verified?.date) return `${auth} · checked ${verified.date}`;
+  if (provider.verified?.date) return `${auth} · checked ${provider.verified.date}`;
   return auth;
+}
+
+export function normalizeAuth(value: unknown): AuthPolicy {
+  return value === "none" || value === "required" || value === "optional" ? value : "optional";
 }

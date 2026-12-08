@@ -3,61 +3,69 @@
  * loop, image generation and provider health checks.
  *
  * The module is transport-only. It never reads credentials from storage and it
- * never writes to GitHub — tool execution is delegated to a `toolContext` so
+ * never writes to GitHub — tool execution is delegated to a `ToolContext` so
  * the editor can stage changes without committing them.
  */
 
+import type {
+  AgentResult, ChatCompletion, ChatMessage, Provider, RepoFile, SearchResult, ToolCall,
+  ToolContext, ToolDefinition, ToolUsage, WorkspaceSummary,
+} from "../types.js";
+import type { FetchLike } from "./github.js";
 import { buildChatRequest, buildImageUrl, buildModelsRequest, listModelIds, redactSecrets } from "./providers.js";
 import { isSafeRepoPath } from "./paths.js";
 
-/**
- * @typedef {import("./providers.js").Provider} Provider
- */
+export interface ChatOptions {
+  fetchImpl: FetchLike;
+  provider: Provider;
+  apiKey?: string;
+  model: string;
+  messages: ChatMessage[];
+  tools?: readonly ToolDefinition[];
+  stream?: boolean;
+  temperature?: number;
+  maxTokens?: number;
+  extraHeaders?: Record<string, string>;
+  signal?: AbortSignal;
+  onDelta?: ((delta: string) => void) | null;
+  secrets?: readonly string[];
+}
 
-/**
- * @typedef {Object} ChatOptions
- * @property {any} fetchImpl
- * @property {Provider} provider
- * @property {string} [apiKey]
- * @property {string} model
- * @property {any[]} messages
- * @property {any[]} [tools]
- * @property {boolean} [stream]
- * @property {number} [temperature]
- * @property {number} [maxTokens]
- * @property {Record<string, string>} [extraHeaders]
- * @property {AbortSignal} [signal]
- * @property {((delta: string) => void)|null} [onDelta]
- * @property {string[]} [secrets]
- */
+export interface AiErrorOptions {
+  status?: number | null;
+  code?: string;
+  cause?: unknown;
+}
 
 export class AiError extends Error {
-  /**
-   * @param {string} message
-   * @param {{ status?: number|null, code?: string, cause?: any }} [options]
-   */
-  constructor(message, { status = null, code = "AI", cause = null } = {}) {
+  readonly status: number | null;
+  readonly code: string;
+  override readonly cause: unknown;
+
+  constructor(message: string, { status = null, code = "AI", cause = null }: AiErrorOptions = {}) {
     super(message);
     this.name = "AiError";
     this.status = status;
     this.code = code;
-    this.cause = cause ?? undefined;
+    this.cause = cause;
   }
 }
 
 const MAX_TOOL_RESULT_CHARS = 200_000;
 
+interface ToolCallDelta {
+  index?: number;
+  id?: string;
+  function?: { name?: string; arguments?: string };
+}
+
 /** Merge streamed `tool_calls` deltas (keyed by index) into complete calls. */
-/**
- * @param {any[]} deltas
- * @returns {any[]}
- */
-export function accumulateToolCalls(deltas) {
-  const byIndex = new Map();
+export function accumulateToolCalls(deltas: readonly ToolCallDelta[]): ToolCall[] {
+  const byIndex = new Map<number, { id: string; name: string; arguments: string }>();
   for (const delta of Array.isArray(deltas) ? deltas : []) {
     if (!delta) continue;
-    const index = Number.isInteger(delta.index) ? delta.index : 0;
-    const entry = byIndex.get(index) || { id: "", type: "function", name: "", arguments: "" };
+    const index = Number.isInteger(delta.index) ? delta.index as number : 0;
+    const entry = byIndex.get(index) ?? { id: "", name: "", arguments: "" };
     if (delta.id) entry.id = delta.id;
     if (delta.function?.name) entry.name = delta.function.name;
     if (typeof delta.function?.arguments === "string") entry.arguments += delta.function.arguments;
@@ -67,70 +75,62 @@ export function accumulateToolCalls(deltas) {
     .sort((a, b) => a[0] - b[0])
     .map(([, entry]) => ({
       id: entry.id || `call_${Math.random().toString(36).slice(2, 10)}`,
-      type: "function",
+      type: "function" as const,
       function: { name: entry.name, arguments: entry.arguments || "{}" },
     }));
 }
 
-/**
- * @param {string} [raw]
- * @returns {{ ok: boolean, value?: Record<string, any>, error?: string }}
- */
-export function parseToolArguments(raw) {
+export type ArgumentResult = { ok: true; value: Record<string, unknown> } | { ok: false; error: string };
+
+export function parseToolArguments(raw?: string): ArgumentResult {
   if (!raw) return { ok: true, value: {} };
   try {
-    const value = JSON.parse(raw);
+    const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       return { ok: false, error: "Tool arguments must be a JSON object." };
     }
-    return { ok: true, value };
+    return { ok: true, value: value as Record<string, unknown> };
   } catch {
     return { ok: false, error: "The model returned invalid JSON arguments." };
   }
 }
 
+export interface CodeBlock {
+  lang: string;
+  code: string;
+  filename: string;
+}
+
 /** Extract fenced code blocks from a Markdown answer, including optional filenames. */
-/**
- * @param {string} [markdown]
- * @returns {{ lang: string, code: string, filename: string }[]}
- */
-export function extractCodeBlocks(markdown) {
-  const blocks = [];
+export function extractCodeBlocks(markdown?: string): CodeBlock[] {
+  const blocks: CodeBlock[] = [];
   const pattern = /```([\w+-]*)[^\n]*\n([\s\S]*?)```/g;
-  let match;
-  while ((match = pattern.exec(String(markdown || ""))) !== null) {
-    const info = match[0].split("\n")[0].replace(/^```/, "").trim();
+  let match: RegExpExecArray | null;
+  const source = String(markdown || "");
+  while ((match = pattern.exec(source)) !== null) {
+    const info = match[0].split("\n")[0]?.replace(/^```/, "").trim() ?? "";
     const lang = (match[1] || "").toLowerCase();
     const filenameMatch = info.match(/(?:title|file(?:name)?)\s*=\s*["']([^"']+)["']/i);
-    const trailing = info.replace(match[1], "").trim();
-    const filename = filenameMatch?.[1] || (/^[\w./-]+\.[\w]+$/.test(trailing) ? trailing : "") || "";
-    const code = match[2].replace(/\n$/, "");
+    const trailing = info.replace(match[1] ?? "", "").trim();
+    const filename = filenameMatch?.[1] ?? (/^[\w./-]+\.[\w]+$/.test(trailing) ? trailing : "");
+    const code = (match[2] ?? "").replace(/\n$/, "");
     if (code.trim()) blocks.push({ lang, code, filename });
   }
   return blocks;
 }
 
-/**
- * @param {any} content
- * @returns {string}
- */
-function contentToText(content) {
+function contentToText(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content
-      .map((part) => (typeof part === "string" ? part : part?.text || ""))
+      .map((part: unknown) => (typeof part === "string" ? part : (part as { text?: string } | null)?.text ?? ""))
       .join("");
   }
-  return content?.text ?? "";
+  return (content as { text?: string } | null)?.text ?? "";
 }
 
-/**
- * @param {string} chunk
- * @returns {string[]}
- */
-function parseDataLines(chunk) {
-  const lines = chunk.split(/\r?\n/);
-  return lines
+function parseDataLines(chunk: string): string[] {
+  return chunk.split(/\r?\n/)
     .filter((line) => line.startsWith("data:"))
     .map((line) => line.slice(5).trim())
     .filter(Boolean);
@@ -139,10 +139,6 @@ function parseDataLines(chunk) {
 /**
  * Send a chat completion. Streams Server-Sent Events when requested and falls
  * back to a single JSON response when the provider ignores `stream`.
- */
-/**
- * @param {ChatOptions} options
- * @returns {Promise<any>}
  */
 export async function chat({
   fetchImpl,
@@ -158,12 +154,12 @@ export async function chat({
   signal,
   onDelta = null,
   secrets = [],
-}) {
+}: ChatOptions): Promise<ChatCompletion> {
   const request = buildChatRequest({
     provider, apiKey, model, messages, tools, stream, temperature, maxTokens, extraHeaders,
   });
 
-  let response;
+  let response: Response;
   try {
     response = await fetchImpl(request.url, {
       method: "POST",
@@ -172,7 +168,7 @@ export async function chat({
       signal,
     });
   } catch (error) {
-    if (error?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
+    if ((error as { name?: string } | null)?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
     throw new AiError(
       `Could not reach ${provider?.name || "the AI provider"}. If this is a custom endpoint, allow the origin in the extension's site access.`,
       { code: "NETWORK", cause: error },
@@ -193,13 +189,13 @@ export async function chat({
     );
   }
 
-  const contentType = response.headers?.get?.("content-type") || "";
+  const contentType = response.headers?.get?.("content-type") ?? "";
   if (stream && response.body && contentType.includes("text/event-stream")) {
     return readStream(response, { onDelta, secrets });
   }
 
   const text = await response.text();
-  let data;
+  let data: unknown;
   try {
     data = JSON.parse(text);
   } catch (error) {
@@ -208,42 +204,46 @@ export async function chat({
   return normaliseCompletion(data);
 }
 
-/**
- * @param {any} data
- */
-function normaliseCompletion(data) {
-  const choice = data?.choices?.[0];
+function normaliseCompletion(data: unknown): ChatCompletion {
+  const payload = data as {
+    choices?: Array<{ message?: { content?: unknown; tool_calls?: unknown; refusal?: string }; refusal?: string; finish_reason?: string }>;
+    usage?: ToolUsage;
+    model?: string;
+  } | null;
+  const choice = payload?.choices?.[0];
   if (!choice) throw new AiError("The provider returned no choices.", { code: "EMPTY" });
-  const message = choice.message || {};
+  const message = choice.message ?? {};
   const refusal = message.refusal || choice.refusal;
   if (refusal) throw new AiError(`The model declined: ${refusal}`, { code: "REFUSAL" });
   return {
     content: contentToText(message.content),
-    toolCalls: Array.isArray(message.tool_calls) ? message.tool_calls : [],
+    toolCalls: Array.isArray(message.tool_calls) ? (message.tool_calls as ToolCall[]) : [],
     finishReason: choice.finish_reason || "stop",
-    usage: data.usage || null,
-    model: data.model || "",
+    usage: payload?.usage ?? null,
+    model: payload?.model ?? "",
     raw: data,
   };
 }
 
-/**
- * @param {any} response
- * @param {{ onDelta?: ((delta: string) => void)|null, secrets?: string[] }} options
- */
-async function readStream(response, { onDelta, secrets }) {
-  const reader = response.body.getReader();
+async function readStream(response: Response, { onDelta, secrets }: { onDelta: ((delta: string) => void) | null; secrets: readonly string[] }): Promise<ChatCompletion> {
+  const body = response.body;
+  if (!body) throw new AiError("The provider sent no response body.", { code: "EMPTY" });
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let content = "";
-  let finishReason = null;
-  let usage = null;
+  let finishReason: string | null = null;
+  let usage: ToolUsage | null = null;
   let model = "";
-  const toolDeltas = [];
+  const toolDeltas: ToolCallDelta[] = [];
 
-  const handleEvent = (payload) => {
+  const handleEvent = (payload: string): void => {
     if (payload === "[DONE]") return;
-    let event;
+    let event: {
+      usage?: ToolUsage;
+      model?: string;
+      choices?: Array<{ delta?: { content?: string; tool_calls?: ToolCallDelta[]; refusal?: string }; finish_reason?: string }>;
+    };
     try {
       event = JSON.parse(payload);
     } catch {
@@ -253,7 +253,7 @@ async function readStream(response, { onDelta, secrets }) {
     if (event.model) model = event.model;
     const choice = event.choices?.[0];
     if (!choice) return;
-    const delta = choice.delta || {};
+    const delta = choice.delta ?? {};
     if (typeof delta.content === "string" && delta.content) {
       content += delta.content;
       onDelta?.(delta.content);
@@ -261,40 +261,41 @@ async function readStream(response, { onDelta, secrets }) {
     if (Array.isArray(delta.tool_calls)) toolDeltas.push(...delta.tool_calls);
     if (choice.finish_reason) finishReason = choice.finish_reason;
     if (delta.refusal) {
-      throw new AiError(`The model declined: ${delta.refusal}`, { code: "REFUSAL" });
+      throw new AiError(`The model declined: ${redactSecrets(delta.refusal, secrets)}`, { code: "REFUSAL" });
     }
   };
 
   try {
-    while (true) {
+    for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      let separator;
-      while ((separator = buffer.indexOf("\n\n")) !== -1) {
+      let separator = buffer.indexOf("\n\n");
+      while (separator !== -1) {
         const chunk = buffer.slice(0, separator);
         buffer = buffer.slice(separator + 2);
         for (const payload of parseDataLines(chunk)) handleEvent(payload);
+        separator = buffer.indexOf("\n\n");
       }
     }
     buffer += decoder.decode();
     for (const payload of parseDataLines(buffer)) handleEvent(payload);
   } catch (error) {
     if (error instanceof AiError) throw error;
-    if (error?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
+    if ((error as { name?: string } | null)?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
     throw new AiError("The stream ended unexpectedly. Try again or disable streaming for this provider.", { code: "STREAM", cause: error });
   } finally {
     try {
       reader.releaseLock();
     } catch {
-      /* ignore */
+      /* the reader may already be released */
     }
   }
 
   return {
     content,
     toolCalls: accumulateToolCalls(toolDeltas),
-    finishReason: finishReason || (toolDeltas.length ? "tool_calls" : "stop"),
+    finishReason: finishReason ?? (toolDeltas.length ? "tool_calls" : "stop"),
     usage,
     model,
     raw: null,
@@ -303,7 +304,7 @@ async function readStream(response, { onDelta, secrets }) {
 
 // ---- Tool calling -----------------------------------------------------------
 
-export const TOOL_DEFINITIONS = [
+export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   {
     type: "function",
     function: {
@@ -383,30 +384,26 @@ export const TOOL_DEFINITIONS = [
   },
 ];
 
-/**
- * @param {string[]} [names]
- */
-export function selectToolDefinitions(names) {
+export function selectToolDefinitions(names?: readonly string[]): readonly ToolDefinition[] {
   if (!Array.isArray(names) || names.length === 0) return TOOL_DEFINITIONS;
   const wanted = new Set(names);
   return TOOL_DEFINITIONS.filter((tool) => wanted.has(tool.function.name));
 }
 
+interface ToolCallShape {
+  function?: { name?: string; arguments?: string };
+}
+
 /** Run one tool call against the editor-provided context. Always returns JSON. */
-/**
- * @param {any} call
- * @param {any} toolContext
- * @returns {Promise<string>}
- */
-export async function executeToolCall(call, toolContext) {
-  const name = call?.function?.name || "";
+export async function executeToolCall(call: ToolCallShape | null | undefined, toolContext: ToolContext): Promise<string> {
+  const name = call?.function?.name ?? "";
   const parsed = parseToolArguments(call?.function?.arguments);
   if (!parsed.ok) return JSON.stringify({ ok: false, error: parsed.error });
-  const args = parsed.value || {};
+  const args = parsed.value;
 
-  const guardPath = (value) => {
+  const guardPath = (value: unknown): string => {
     if (typeof value !== "string" || !isSafeRepoPath(value)) {
-      throw new Error(`"${value}" is not a safe repository path.`);
+      throw new Error(`"${String(value)}" is not a safe repository path.`);
     }
     return value;
   };
@@ -415,13 +412,13 @@ export async function executeToolCall(call, toolContext) {
     switch (name) {
       case "list_files": {
         const files = await toolContext.listFiles({
-          path: args.path ? guardPath(args.path) : "",
+          path: typeof args.path === "string" && args.path ? guardPath(args.path) : "",
           recursive: Boolean(args.recursive),
         });
         return JSON.stringify({ ok: true, files: files.slice(0, 500), total: files.length });
       }
       case "read_file": {
-        const file = await toolContext.readFile({ path: guardPath(args.path) });
+        const file: RepoFile = await toolContext.readFile({ path: guardPath(args.path) });
         if (file.binary) return JSON.stringify({ ok: false, error: "Binary files cannot be read as text." });
         const truncated = file.content.length > MAX_TOOL_RESULT_CHARS;
         return JSON.stringify({
@@ -446,37 +443,43 @@ export async function executeToolCall(call, toolContext) {
       }
       case "search_files": {
         if (typeof args.query !== "string" || !args.query.trim()) throw new Error("search_files requires a query.");
-        const results = await toolContext.searchFiles({
+        const results: SearchResult[] = await toolContext.searchFiles({
           query: args.query,
-          path: args.path ? guardPath(args.path) : "",
+          path: typeof args.path === "string" && args.path ? guardPath(args.path) : "",
           maxResults: Math.min(50, Math.max(1, Number(args.maxResults) || 20)),
         });
         return JSON.stringify({ ok: true, results });
       }
       case "repo_info": {
-        const info = await toolContext.repoInfo();
-        return JSON.stringify({ ok: true, ...info });
+        const info: WorkspaceSummary | null = await toolContext.repoInfo();
+        return JSON.stringify({ ok: true, ...(info ?? {}) });
       }
       default:
         return JSON.stringify({ ok: false, error: `Unknown tool "${name}".` });
     }
   } catch (error) {
-    return JSON.stringify({ ok: false, error: error?.message || "Tool execution failed." });
+    return JSON.stringify({ ok: false, error: (error as Error | null)?.message || "Tool execution failed." });
   }
+}
+
+export interface AgentOptions {
+  chatFn: (options: { messages: ChatMessage[]; tools?: readonly ToolDefinition[] }) => Promise<ChatCompletion>;
+  messages: ChatMessage[];
+  tools?: readonly ToolDefinition[];
+  toolContext: ToolContext;
+  maxSteps?: number;
+  onStep?: ((step: { call: ToolCall; output: string }) => void) | null;
 }
 
 /**
  * Bounded agent loop: call the model, execute any requested tools, feed the
  * results back, and stop after `maxSteps` rounds.
  */
-/**
- * @param {{ chatFn: (options: any) => Promise<any>, messages: any[], tools?: any[], toolContext: any, maxSteps?: number, onStep?: ((step: any) => void)|null }} options
- */
-export async function runAgent({ chatFn, messages, tools, toolContext, maxSteps = 4, onStep = null }) {
-  const conversation = messages.map((message) => ({ ...message }));
+export async function runAgent({ chatFn, messages, tools, toolContext, maxSteps = 4, onStep = null }: AgentOptions): Promise<AgentResult> {
+  const conversation: ChatMessage[] = messages.map((message) => ({ ...message }));
   for (let step = 0; step <= maxSteps; step += 1) {
     const result = await chatFn({ messages: conversation, tools });
-    const assistant = { role: "assistant", content: result.content || "" };
+    const assistant: ChatMessage = { role: "assistant", content: result.content || "" };
     if (result.toolCalls?.length) assistant.tool_calls = result.toolCalls;
     conversation.push(assistant);
 
@@ -498,23 +501,19 @@ export async function runAgent({ chatFn, messages, tools, toolContext, maxSteps 
 
 // ---- Models, images and health checks --------------------------------------
 
-/**
- * @param {{ fetchImpl: any, provider: Provider, apiKey?: string, extraHeaders?: Record<string, string>, signal?: AbortSignal }} options
- * @returns {Promise<string[]>}
- */
-export async function fetchModels({ fetchImpl, provider, apiKey = "", extraHeaders = {}, signal }) {
+export async function fetchModels({ fetchImpl, provider, apiKey = "", extraHeaders = {}, signal }: { fetchImpl: FetchLike; provider: Provider; apiKey?: string; extraHeaders?: Record<string, string>; signal?: AbortSignal }): Promise<string[]> {
   const request = buildModelsRequest({ provider, apiKey, extraHeaders });
-  let response;
+  let response: Response;
   try {
     response = await fetchImpl(request.url, { method: "GET", headers: request.headers, signal });
   } catch (error) {
-    if (error?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
+    if ((error as { name?: string } | null)?.name === "AbortError") throw new AiError("The request was cancelled.", { code: "ABORTED", cause: error });
     throw new AiError(`Could not reach the model list at ${request.url}.`, { code: "NETWORK", cause: error });
   }
   if (!response.ok) {
     throw new AiError(`The model list returned HTTP ${response.status}.`, { status: response.status });
   }
-  let data;
+  let data: unknown;
   try {
     data = await response.json();
   } catch (error) {
@@ -523,11 +522,7 @@ export async function fetchModels({ fetchImpl, provider, apiKey = "", extraHeade
   return listModelIds(data);
 }
 
-/**
- * @param {Blob} blob
- * @returns {Promise<string>}
- */
-export function blobToDataUrl(blob) {
+export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
@@ -536,16 +531,21 @@ export function blobToDataUrl(blob) {
   });
 }
 
-/**
- * @param {{ fetchImpl: any, prompt: string, width?: number, height?: number, seed?: string|number, model?: string, signal?: AbortSignal }} options
- */
-export async function generateImage({ fetchImpl, prompt, width, height, seed, model = "", signal }) {
+export interface GeneratedImage {
+  url: string;
+  blob: Blob;
+  dataUrl: string;
+  mimeType: string;
+  size: number;
+}
+
+export async function generateImage({ fetchImpl, prompt, width, height, seed, model = "", signal }: { fetchImpl: FetchLike; prompt: string; width?: number; height?: number; seed?: string | number; model?: string; signal?: AbortSignal }): Promise<GeneratedImage> {
   const url = buildImageUrl({ prompt, width, height, seed, model });
-  let response;
+  let response: Response;
   try {
     response = await fetchImpl(url, { signal });
   } catch (error) {
-    if (error?.name === "AbortError") throw new AiError("Image generation was cancelled.", { code: "ABORTED", cause: error });
+    if ((error as { name?: string } | null)?.name === "AbortError") throw new AiError("Image generation was cancelled.", { code: "ABORTED", cause: error });
     throw new AiError("Could not reach the image endpoint. Check your connection and site access.", { code: "NETWORK", cause: error });
   }
   if (!response.ok) throw new AiError(`Image generation returned HTTP ${response.status}.`, { status: response.status });
@@ -554,13 +554,20 @@ export async function generateImage({ fetchImpl, prompt, width, height, seed, mo
   return { url, blob, dataUrl: await blobToDataUrl(blob), mimeType: blob.type || "image/jpeg", size: blob.size };
 }
 
+export interface ProviderTestResult {
+  ok: boolean;
+  latencyMs: number;
+  models: string[];
+  chat: boolean;
+  content: string;
+  error: string | null;
+  checkedAt: string;
+}
+
 /** Live health check used by the “Test connection” button in settings. */
-/**
- * @param {{ fetchImpl: any, provider: Provider, apiKey?: string, model?: string, extraHeaders?: Record<string, string>, signal?: AbortSignal }} options
- */
-export async function testProvider({ fetchImpl, provider, apiKey = "", model = "", extraHeaders = {}, signal }) {
+export async function testProvider({ fetchImpl, provider, apiKey = "", model = "", extraHeaders = {}, signal }: { fetchImpl: FetchLike; provider: Provider; apiKey?: string; model?: string; extraHeaders?: Record<string, string>; signal?: AbortSignal }): Promise<ProviderTestResult> {
   const started = Date.now();
-  const result = { ok: false, latencyMs: 0, models: [], chat: false, content: "", error: null, checkedAt: new Date().toISOString() };
+  const result: ProviderTestResult = { ok: false, latencyMs: 0, models: [], chat: false, content: "", error: null, checkedAt: new Date().toISOString() };
   try {
     result.models = await fetchModels({ fetchImpl, provider, apiKey, extraHeaders, signal });
     const chosen = String(model || provider?.defaultModel || result.models[0] || "").trim();
@@ -575,7 +582,7 @@ export async function testProvider({ fetchImpl, provider, apiKey = "", model = "
     result.content = completion.content.slice(0, 80);
     result.ok = true;
   } catch (error) {
-    result.error = error?.message || "Connection test failed.";
+    result.error = (error as Error | null)?.message || "Connection test failed.";
   }
   result.latencyMs = Date.now() - started;
   return result;

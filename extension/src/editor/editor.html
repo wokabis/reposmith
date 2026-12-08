@@ -1,97 +1,187 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>RepoSmith — GitHub Studio</title>
-  <link rel="stylesheet" href="../ui.css">
-  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/components.css">
+  <link rel="stylesheet" href="../styles/editor.css">
 </head>
-<body>
-  <header id="topbar">
-    <div class="brand"><span class="mark">R</span><span>RepoSmith</span></div>
-    <div id="funnel">
-      <div class="funnel-field"><label for="repoInput">Repository</label><input id="repoInput" class="input" placeholder="owner/repo" autocomplete="off"></div>
-      <div class="funnel-field"><label for="folderInput">Folder</label><input id="folderInput" class="input" placeholder="(root)" autocomplete="off"></div>
-      <div class="funnel-field"><label for="fileInput">File</label><input id="fileInput" class="input" placeholder="Select a file" autocomplete="off"></div>
-      <button id="refreshBtn" class="btn" title="Refresh tree">↻</button>
-      <button id="newFileBtn" class="btn">New file</button>
-      <button id="commitTopBtn" class="btn primary">Commit</button>
+<body class="rs-editor">
+  <a class="rs-skip-link" href="#code">Skip to editor</a>
+
+  <header class="rs-topbar">
+    <div class="rs-brand"><span class="rs-brand__mark" aria-hidden="true">R</span><span class="rs-brand__name">RepoSmith</span></div>
+
+    <div class="rs-funnel" role="group" aria-label="Repository funnel">
+      <div class="rs-field">
+        <label class="rs-label" for="repoInput">Repository</label>
+        <input id="repoInput" class="rs-input" placeholder="owner/repo" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="rs-field">
+        <label class="rs-label" for="folderInput">Folder</label>
+        <input id="folderInput" class="rs-input" placeholder="(root)" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="rs-field rs-funnel__file">
+        <label class="rs-label" for="fileInput">File</label>
+        <input id="fileInput" class="rs-input" placeholder="Select a file" autocomplete="off" spellcheck="false">
+      </div>
+      <span id="refreshBtnMount"></span>
+      <span id="newFileBtnMount"></span>
+      <span id="commitTopBtnMount"></span>
     </div>
-    <div class="top-actions">
-      <button id="filesToggle" class="btn ghost only-mobile" title="Show files" aria-label="Show files" aria-controls="sidebar" aria-expanded="false">☰</button>
-      <button id="aiToggle" class="btn ghost" title="Toggle AI copilot">✦ AI</button>
-      <a class="btn ghost" href="../options/options.html" title="Settings">⚙</a>
+
+    <div class="rs-topbar-actions rs-top-actions">
+      <span id="filesToggleMount" class="only-mobile"></span>
+      <span id="aiToggleMount"></span>
+      <span id="settingsLinkMount"></span>
     </div>
   </header>
 
-  <main id="layout">
-    <aside id="sidebar">
-      <div class="side-head">
-        <strong id="repoName">No repository</strong>
-        <span id="branchName" class="pill">—</span>
-        <button id="sidebarClose" class="btn ghost small only-mobile" aria-label="Close files">×</button>
+  <main class="rs-layout" id="layout" data-copilot="closed">
+    <aside class="rs-sidebar" id="sidebar" aria-label="Files and changes">
+      <div class="rs-side-head">
+        <div style="min-width:0;flex:1">
+          <strong class="rs-side-head__title rs-truncate" id="repoName" style="display:block">No repository</strong>
+          <span class="rs-badge rs-badge--dot" data-tone="neutral" id="branchName">—</span>
+        </div>
+        <span id="sidebarCloseMount" class="only-mobile"></span>
       </div>
-      <input id="treeSearch" class="input" placeholder="Filter files…" autocomplete="off">
-      <div id="tree" class="tree" role="tree"></div>
-      <div class="changes-head"><span>Staged changes</span><span id="changeCount" class="pill">0</span></div>
-      <div id="changes" class="changes"></div>
-      <textarea id="commitMessage" class="input" rows="3" placeholder="Commit message (Ctrl+Enter)"></textarea>
-      <input id="newBranch" class="input" placeholder="New branch (optional)">
-      <button id="commitBtn" class="btn primary full">Commit to GitHub</button>
-      <button id="discardBtn" class="btn full">Discard staged</button>
+      <div class="rs-sidebar__search">
+        <input id="treeSearch" class="rs-input" type="search" placeholder="Filter files…" autocomplete="off" aria-label="Filter files">
+      </div>
+      <div class="rs-sidebar__tree" id="treeMount"></div>
+
+      <div class="rs-section-head"><span>Staged changes</span><span class="rs-badge" data-tone="neutral" id="changeCount">0</span></div>
+      <div class="rs-changes" id="changes"></div>
+
+      <div class="rs-commit-box">
+        <textarea id="commitMessage" class="rs-textarea" rows="3" placeholder="Commit message" aria-label="Commit message"></textarea>
+        <input id="newBranch" class="rs-input" placeholder="New branch (optional)" autocomplete="off" aria-label="New branch (optional)">
+        <span id="commitBtnMount"></span>
+        <span id="discardBtnMount"></span>
+      </div>
     </aside>
 
-    <section id="content">
-      <div id="tabs" class="tabs"></div>
-      <div id="editorArea" class="editor-area">
-        <div id="gutter" class="gutter" aria-hidden="true">1</div>
-        <div id="editorShell" class="editor-shell">
-          <pre id="highlight" class="code-layer" aria-hidden="true"></pre>
-          <textarea id="code" class="code-layer" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
-        </div>
-        <div id="previewPane" class="preview-pane hidden" aria-label="Live preview"></div>
+    <div class="rs-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0" hidden></div>
+
+    <section class="rs-content" aria-label="Editor">
+      <div class="rs-content__bar">
+        <div class="rs-tabs" id="tabs" role="tablist" aria-label="Open files"></div>
+        <span id="richToggleMount" class="rs-hidden"></span>
+        <span id="previewModeMount"></span>
       </div>
-      <div id="emptyState" class="empty-state">
-        <h2>Open a repository to begin</h2>
-        <p>Choose a repository, folder and file above. Edits stay local until you commit.</p>
+
+      <div class="rs-editor-area" id="editorArea" data-preview="split" hidden>
+        <div class="rs-code-wrap" id="codeWrap">
+          <pre class="rs-gutter" id="gutter" aria-hidden="true">1</pre>
+          <div class="rs-editor-shell" id="editorShell">
+            <pre class="rs-code-layer" id="highlight" aria-hidden="true"></pre>
+            <textarea class="rs-code-layer" id="code" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
+            <div class="rs-rich rs-prose rs-hidden" id="richEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Rich text editing (Markdown)"></div>
+          </div>
+        </div>
+        <div class="rs-preview-pane rs-prose rs-hidden" id="previewPane" aria-label="Live preview"></div>
+      </div>
+
+      <div class="rs-empty-state" id="emptyState">
+        <div class="rs-empty">
+          <div class="rs-empty__icon" aria-hidden="true">◆</div>
+          <h2 class="rs-empty__title">Open a repository to begin</h2>
+          <p class="rs-empty__body">Choose a repository above, then pick a file from the tree. Edits stay in this browser until you stage and commit them.</p>
+          <p class="rs-hint">Press <span id="kbdPaletteHint"></span> for commands, <span id="kbdOpenHint"></span> to quick-open a file.</p>
+        </div>
       </div>
     </section>
 
-    <aside id="copilot" class="hidden">
-      <div class="side-head"><strong>AI copilot</strong><button id="aiClose" class="btn ghost">×</button></div>
-      <div class="field"><label for="providerSelect">Provider</label><select id="providerSelect" class="select"></select></div>
-      <div class="field"><label for="modelInput">Model</label><input id="modelInput" class="input" list="modelList" placeholder="model id"><datalist id="modelList"></datalist></div>
-      <div class="field"><label for="apiKeyInput">API key <span id="authHint" class="hint"></span></label><input id="apiKeyInput" class="input" type="password" placeholder="Optional"></div>
-      <div class="field"><label for="extraHeaders">Extra headers (JSON)</label><textarea id="extraHeaders" class="input code" rows="2" placeholder='{"X-Title":"RepoSmith"}'></textarea></div>
-      <div class="row">
-        <label class="check"><input id="toolsToggle" type="checkbox" checked> Tools</label>
-        <label class="check"><input id="streamToggle" type="checkbox" checked> Stream</label>
-        <button id="testProviderBtn" class="btn ghost small">Test</button>
+    <div class="rs-resizer" id="copilotResizer" role="separator" aria-orientation="vertical" aria-label="Resize copilot panel" tabindex="0" hidden></div>
+
+    <aside class="rs-copilot rs-hidden" id="copilot" aria-label="AI copilot">
+      <div class="rs-side-head">
+        <strong class="rs-side-head__title" style="flex:1">AI copilot</strong>
+        <span id="aiCloseMount"></span>
       </div>
-      <div id="chatLog" class="chat-log" aria-live="polite"></div>
-      <textarea id="chatInput" class="input" rows="3" placeholder="Ask about this repository… (Ctrl+Enter)"></textarea>
-      <div class="row"><button id="sendBtn" class="btn primary">Send</button><button id="insertCodeBtn" class="btn">Insert last code</button></div>
-      <div class="row"><input id="imagePrompt" class="input" placeholder="Image prompt"><button id="imageBtn" class="btn">Generate</button></div>
-      <div id="imageResult" class="image-result"></div>
+      <div class="rs-copilot__controls">
+        <div class="rs-field">
+          <label class="rs-label" for="providerSelect">Provider</label>
+          <span id="providerSelectMount" class="rs-select" style="display:block">
+            <select id="providerSelect" class="rs-select__control" aria-label="Provider"></select>
+          </span>
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="modelInput">Model</label>
+          <div class="rs-input-group">
+            <input id="modelInput" class="rs-input" list="modelList" placeholder="model id" autocomplete="off" spellcheck="false">
+            <span id="fetchModelsBtnMount"></span>
+          </div>
+          <datalist id="modelList"></datalist>
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="apiKeyInput">API key <span class="rs-label__optional" id="authHint"></span></label>
+          <input id="apiKeyInput" class="rs-input" type="password" placeholder="Optional — stored only in this browser" autocomplete="off">
+        </div>
+        <div class="rs-field">
+          <label class="rs-label" for="extraHeaders">Extra headers <span class="rs-label__optional">(JSON)</span></label>
+          <textarea id="extraHeaders" class="rs-textarea rs-textarea--mono" rows="2" placeholder='{"X-Title":"RepoSmith"}' spellcheck="false"></textarea>
+        </div>
+        <div class="rs-copilot__row">
+          <span id="toolsSwitchMount"></span>
+          <span id="streamSwitchMount"></span>
+          <span id="testProviderBtnMount"></span>
+        </div>
+      </div>
+
+      <div class="rs-chat-log" id="chatLog" aria-live="polite" aria-label="Copilot conversation"></div>
+
+      <div class="rs-copilot__composer">
+        <textarea id="chatInput" class="rs-textarea" rows="3" placeholder="Ask about this repository…" aria-label="Message the copilot"></textarea>
+        <div class="rs-copilot__composer-row">
+          <span id="sendBtnMount"></span>
+          <span id="insertCodeBtnMount"></span>
+        </div>
+        <div class="rs-field" style="margin-top:var(--rs-space-1)">
+          <label class="rs-label" for="imagePrompt">Generate an image</label>
+          <div class="rs-input-group">
+            <input id="imagePrompt" class="rs-input" placeholder="Describe an image…" autocomplete="off">
+            <span id="imageBtnMount"></span>
+          </div>
+        </div>
+        <div class="rs-image-result" id="imageResult"></div>
+      </div>
     </aside>
   </main>
 
-  <footer id="statusbar"><span id="statusRepo">—</span><span id="statusLang">—</span><span id="statusCursor">Ln 1, Col 1</span><span id="statusSave">Saved</span><span id="statusRate"></span></footer>
+  <footer class="rs-statusbar">
+    <span class="rs-statusbar__item" id="statusRepo">—</span>
+    <span class="rs-statusbar__item" id="statusLang">—</span>
+    <span class="rs-statusbar__item" id="statusCursor">Ln 1, Col 1</span>
+    <span class="rs-statusbar__item" id="statusSave">Saved</span>
+    <span class="rs-statusbar__spacer"></span>
+    <span class="rs-statusbar__item" id="statusRate"></span>
+    <span class="rs-statusbar__item" id="shortcutsHint"></span>
+  </footer>
 
-  <div id="connect" class="overlay">
-    <div class="connect-card">
-      <h1>Connect GitHub</h1>
-      <p>Paste a personal access token. It is stored only in this browser profile and sent only to <code>api.github.com</code>.</p>
-      <div class="field"><label for="tokenInput">Personal access token</label><input id="tokenInput" class="input" type="password" placeholder="github_pat_…"></div>
-      <p class="hint">Use a fine-grained token with <strong>Contents: Read and write</strong> and <strong>Metadata: Read</strong>. <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">Create one</a>.</p>
-      <button id="connectBtn" class="btn primary">Validate &amp; connect</button>
-      <p id="connectError" class="error"></p>
+  <div class="rs-connect rs-hidden" id="connect" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
+    <div class="rs-connect__card">
+      <div>
+        <h1 id="connectTitle">Connect GitHub</h1>
+        <p style="margin-top:var(--rs-space-2)">Paste a personal access token. It is stored only in this browser profile and sent only to <code>api.github.com</code>.</p>
+      </div>
+      <div class="rs-field">
+        <label class="rs-label" for="tokenInput">Personal access token</label>
+        <input id="tokenInput" class="rs-input rs-input--mono" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="rs-hint">Use a fine-grained token with <strong>Contents: Read and write</strong> and <strong>Metadata: Read</strong>. <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">Create one</a>.</p>
+      <span id="connectBtnMount"></span>
+      <p class="rs-error-text" id="connectError" role="alert"></p>
     </div>
   </div>
 
-  <div id="toasts"></div>
-  <div id="scrim" class="scrim hidden"></div>
+  <div class="rs-scrim rs-hidden" id="scrim"></div>
+
   <script src="../../vendor/marked.min.js"></script>
   <script src="../../vendor/purify.min.js"></script>
   <script src="../../vendor/turndown.js"></script>

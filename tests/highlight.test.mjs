@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { countLines, escapeHtml, highlightToHtml } from "../extension/src/lib/highlight.js";
+import { countLines, escapeHtml, highlightToHtml } from "../build/src/lib/highlight.js";
 
 test("escapeHtml neutralises markup", () => {
   assert.equal(escapeHtml('<img src=x onerror="alert(1)">'), "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");

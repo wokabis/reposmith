@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_SETTINGS, exportConfig, importConfig, isAllowedEndpoint, maskSecret,
   mergeSettings, sanitizeCustomProviders,
-} from "../extension/src/lib/storage.js";
+} from "../build/src/lib/storage.js";
 
 test("mergeSettings applies defaults and clamps values", () => {
   const settings = mergeSettings({}, { fontSize: 99, tabSize: 0, temperature: 5, maxTokens: -1, theme: "neon" });
