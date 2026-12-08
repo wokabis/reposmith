@@ -7,11 +7,13 @@ Thank you for helping improve RepoSmith.
 ```bash
 git clone https://github.com/wokabis/reposmith.git
 cd reposmith
+npm ci
 npm test
 npm run check
+npm run typecheck
 ```
 
-The project intentionally has no runtime dependencies and no bundler. Keep it that way unless there is a compelling reason, and update `THIRD_PARTY_NOTICES.md` if you vendor anything.
+The project intentionally has no runtime dependencies and no bundler. TypeScript is a dev-only tool for JSDoc type checking; keep it that way unless there is a compelling reason, and update `THIRD_PARTY_NOTICES.md` if you vendor anything.
 
 ## Guidelines
 

@@ -103,10 +103,12 @@ export async function dbCount(storeName) {
 export async function deleteDatabase() {
   dbPromise = null;
   if (!idbAvailable()) return;
-  await new Promise((resolve) => {
+  /** @type {Promise<void>} */
+  const deleted = new Promise((resolve) => {
     const request = indexedDB.deleteDatabase(DB_NAME);
     request.onsuccess = () => resolve();
     request.onerror = () => resolve();
     request.onblocked = () => resolve();
   });
+  await deleted;
 }

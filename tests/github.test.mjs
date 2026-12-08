@@ -92,8 +92,9 @@ test("request attaches the token and normalises errors", async () => {
   const { fetchImpl, calls } = createFakeFetch(() => ({ status: 401, json: { message: "Bad credentials" } }));
   const client = new GithubClient({ token, fetchImpl });
   await assert.rejects(() => client.getAuthenticatedUser(), (error) => {
-    assert.equal(error.code, "AUTH");
-    assert.ok(!error.message.includes(token));
+    const err = /** @type {any} */ (error);
+    assert.equal(err.code, "AUTH");
+    assert.ok(!err.message.includes(token));
     return true;
   });
   assert.equal(calls[0].init.headers.Authorization, `Bearer ${token}`);

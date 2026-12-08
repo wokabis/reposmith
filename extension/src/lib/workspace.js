@@ -26,6 +26,9 @@ export function determineStatus(existingPaths, path) {
 }
 
 export class WorkspaceService {
+  /**
+   * @param {{ client?: any, onChange?: ((state: any) => void)|null }} [options]
+   */
   constructor({ client, onChange = null } = {}) {
     this.client = client;
     this.onChange = onChange;
@@ -80,7 +83,10 @@ export class WorkspaceService {
    * "Clone" a repository into the browser: fetch metadata, the branch head and
    * the full recursive tree. Uses a recent cached tree unless `force` is set.
    */
-  async openRepo({ owner, name, ref = "", force = false, cacheMaxAgeMinutes = 30 } = {}) {
+  /**
+   * @param {{ owner: string, name: string, ref?: string, force?: boolean, cacheMaxAgeMinutes?: number }} options
+   */
+  async openRepo({ owner, name, ref = "", force = false, cacheMaxAgeMinutes = 30 }) {
     if (!this.client) throw new Error("Connect GitHub first.");
     const repo = await this.client.getRepo(owner, name);
     const branch = ref || repo.defaultBranch;
@@ -300,6 +306,9 @@ export class WorkspaceService {
   }
 
   /** Search file names and cached file contents. Never triggers network reads. */
+  /**
+   * @param {{ query?: string, path?: string, maxResults?: number }} [options]
+   */
   async search({ query, path = "", maxResults = 20 } = {}) {
     if (!this.state) return [];
     const needle = String(query || "").trim().toLowerCase();

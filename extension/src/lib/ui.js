@@ -39,6 +39,9 @@ export function debounce(fn, wait = 150) {
 
 /** Searchable, funnel-style dropdown. */
 export class Combo {
+  /**
+   * @param {{ input: HTMLInputElement, placeholder?: string, emptyText?: string, onSelect?: (item: any) => void, itemLabel?: (item: any) => string, itemMeta?: (item: any) => string }} options
+   */
   constructor({ input, placeholder = "", emptyText = "No matches", onSelect, itemLabel = (item) => item.label, itemMeta = () => "" }) {
     this.input = input;
     this.items = [];
@@ -53,13 +56,13 @@ export class Combo {
     input.setAttribute("aria-expanded", "false");
     input.setAttribute("autocomplete", "off");
     input.setAttribute("placeholder", placeholder);
-    input.parentNode?.classList.add("combo");
-    input.parentNode?.append(this.list);
+    input.parentElement?.classList.add("combo");
+    input.parentElement?.append(this.list);
     input.addEventListener("input", () => this.render(input.value));
     input.addEventListener("focus", () => this.render(input.value));
     input.addEventListener("keydown", (event) => this.keydown(event));
     document.addEventListener("click", (event) => {
-      if (!input.parentNode?.contains(event.target)) this.close();
+      if (!input.parentElement?.contains(/** @type {Node} */ (event.target))) this.close();
     });
   }
 

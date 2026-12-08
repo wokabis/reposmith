@@ -133,7 +133,7 @@ test("chat consumes Server-Sent Events and reports HTTP errors", async () => {
   const failing = async () => jsonResponse({ error: { message: "nope" } }, 401);
   await assert.rejects(
     () => chat({ fetchImpl: failing, provider: getPreset("openai"), apiKey: "bad", model: "gpt", messages: [{ role: "user", content: "x" }] }),
-    (error) => error.status === 401,
+    (error) => /** @type {any} */ (error).status === 401,
   );
 });
 

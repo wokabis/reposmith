@@ -8,6 +8,27 @@
  * rate limits at any time.
  */
 
+/**
+ * @typedef {Object} Provider
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [badge]
+ * @property {string} baseUrl
+ * @property {string} [chatPath]
+ * @property {string} [modelsUrl]
+ * @property {string} [modelsPath]
+ * @property {string} [auth]
+ * @property {string[]} [models]
+ * @property {string} [defaultModel]
+ * @property {string} [docsUrl]
+ * @property {{ tools?: boolean, streaming?: boolean, images?: boolean }} [supports]
+ * @property {string} [imageEndpoint]
+ * @property {any} [verified]
+ * @property {string} [notes]
+ * @property {string} [keyHeader]
+ * @property {string} [keyPrefix]
+ */
+
 export const PROVIDER_PRESETS = [
   {
     id: "pollinations",
@@ -142,11 +163,20 @@ export const PROVIDER_PRESETS = [
 
 export const DEFAULT_PROVIDER_ID = "pollinations";
 
+/**
+ * @param {string} providerId
+ * @returns {Provider|null}
+ */
 export function getPreset(providerId) {
   return PROVIDER_PRESETS.find((provider) => provider.id === providerId) || null;
 }
 
 /** Merge a preset with user overrides (custom base URL, model, key header, …). */
+/**
+ * @param {string} providerId
+ * @param {{ customProviders?: any[], overrides?: Record<string, any> }} [options]
+ * @returns {Provider}
+ */
 export function resolveProvider(providerId, { customProviders = [], overrides = {} } = {}) {
   const custom = customProviders.find((provider) => provider.id === providerId);
   const base = custom
@@ -164,6 +194,7 @@ export function resolveProvider(providerId, { customProviders = [], overrides = 
       docsUrl: custom.docsUrl || "",
       notes: custom.notes || "",
       supports: { tools: true, streaming: true, images: false },
+      verified: undefined,
       badge: "Custom",
     }
     : getPreset(providerId) || getPreset("custom");
@@ -176,6 +207,10 @@ export function resolveProvider(providerId, { customProviders = [], overrides = 
   };
 }
 
+/**
+ * @param {Provider|null} [provider]
+ * @returns {string}
+ */
 export function describeAuth(provider) {
   if (!provider || provider.auth === "none") return "No API key needed";
   if (provider.auth === "required") return "API key required";
@@ -203,6 +238,10 @@ const MAX_HEADER_COUNT = 20;
 /**
  * Parse user-supplied extra headers (JSON object). Rejects anything that could
  * corrupt the request or smuggle headers (CR/LF, reserved names, oversize).
+ */
+/**
+ * @param {string} [text]
+ * @returns {{ ok: boolean, headers: Record<string, string>, errors: string[] }}
  */
 export function parseHeaderOverrides(text) {
   if (!text || !String(text).trim()) return { ok: true, headers: {}, errors: [] };
@@ -247,12 +286,21 @@ export function parseHeaderOverrides(text) {
   return { ok: errors.length === 0, headers, errors };
 }
 
+/**
+ * @param {Record<string, string>} headers
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function hasHeader(headers, name) {
   const target = String(name).toLowerCase();
   return Object.keys(headers || {}).some((key) => key.toLowerCase() === target);
 }
 
 /** Merge base headers, user overrides and the provider's credential. */
+/**
+ * @param {{ provider?: Provider|null, apiKey?: string, extraHeaders?: Record<string, string> }} [options]
+ * @returns {Record<string, string>}
+ */
 export function buildHeaders({ provider, apiKey = "", extraHeaders = {} } = {}) {
   const headers = {
     "Content-Type": "application/json",
@@ -281,6 +329,9 @@ export function joinUrl(baseUrl, path) {
   return `${base}/${String(path).replace(/^\/+/, "")}`;
 }
 
+/**
+ * @param {{ provider: Provider, apiKey?: string, model: string, messages: any[], tools?: any[], stream?: boolean, temperature?: number, maxTokens?: number, extraHeaders?: Record<string, string> }} options
+ */
 export function buildChatRequest({
   provider,
   apiKey = "",
@@ -313,12 +364,19 @@ export function buildChatRequest({
   };
 }
 
+/**
+ * @param {{ provider: Provider, apiKey?: string, extraHeaders?: Record<string, string> }} options
+ */
 export function buildModelsRequest({ provider, apiKey = "", extraHeaders = {} }) {
   const url = provider.modelsUrl || joinUrl(provider.baseUrl, provider.modelsPath ?? "/models");
   return { url, headers: buildHeaders({ provider, apiKey, extraHeaders }) };
 }
 
 /** Normalise the many shapes an OpenAI-compatible /models endpoint may return. */
+/**
+ * @param {any} data
+ * @returns {string[]}
+ */
 export function listModelIds(data) {
   const items = Array.isArray(data) ? data : data?.data;
   if (!Array.isArray(items)) return [];
@@ -328,6 +386,10 @@ export function listModelIds(data) {
     .map((value) => value.trim());
 }
 
+/**
+ * @param {{ prompt?: string, width?: number, height?: number, seed?: string|number, model?: string, safe?: boolean, nologo?: boolean, enhance?: boolean }} [options]
+ * @returns {string}
+ */
 export function buildImageUrl({
   prompt,
   width = 1024,
@@ -358,6 +420,11 @@ export function buildImageUrl({
 }
 
 /** Replace known secrets in a string before it is shown in logs or the UI. */
+/**
+ * @param {string} [text]
+ * @param {string[]} [secrets]
+ * @returns {string}
+ */
 export function redactSecrets(text, secrets = []) {
   let output = String(text ?? "");
   for (const secret of secrets) {
@@ -367,6 +434,10 @@ export function redactSecrets(text, secrets = []) {
   return output;
 }
 
+/**
+ * @param {Provider|null} [provider]
+ * @returns {string}
+ */
 export function summarizeProvider(provider) {
   if (!provider) return "";
   const auth = describeAuth(provider);

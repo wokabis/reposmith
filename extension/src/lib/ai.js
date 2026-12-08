@@ -10,7 +10,32 @@
 import { buildChatRequest, buildImageUrl, buildModelsRequest, listModelIds, redactSecrets } from "./providers.js";
 import { isSafeRepoPath } from "./paths.js";
 
+/**
+ * @typedef {import("./providers.js").Provider} Provider
+ */
+
+/**
+ * @typedef {Object} ChatOptions
+ * @property {any} fetchImpl
+ * @property {Provider} provider
+ * @property {string} [apiKey]
+ * @property {string} model
+ * @property {any[]} messages
+ * @property {any[]} [tools]
+ * @property {boolean} [stream]
+ * @property {number} [temperature]
+ * @property {number} [maxTokens]
+ * @property {Record<string, string>} [extraHeaders]
+ * @property {AbortSignal} [signal]
+ * @property {((delta: string) => void)|null} [onDelta]
+ * @property {string[]} [secrets]
+ */
+
 export class AiError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ status?: number|null, code?: string, cause?: any }} [options]
+   */
   constructor(message, { status = null, code = "AI", cause = null } = {}) {
     super(message);
     this.name = "AiError";
@@ -23,6 +48,10 @@ export class AiError extends Error {
 const MAX_TOOL_RESULT_CHARS = 200_000;
 
 /** Merge streamed `tool_calls` deltas (keyed by index) into complete calls. */
+/**
+ * @param {any[]} deltas
+ * @returns {any[]}
+ */
 export function accumulateToolCalls(deltas) {
   const byIndex = new Map();
   for (const delta of Array.isArray(deltas) ? deltas : []) {
@@ -43,6 +72,10 @@ export function accumulateToolCalls(deltas) {
     }));
 }
 
+/**
+ * @param {string} [raw]
+ * @returns {{ ok: boolean, value?: Record<string, any>, error?: string }}
+ */
 export function parseToolArguments(raw) {
   if (!raw) return { ok: true, value: {} };
   try {
@@ -57,6 +90,10 @@ export function parseToolArguments(raw) {
 }
 
 /** Extract fenced code blocks from a Markdown answer, including optional filenames. */
+/**
+ * @param {string} [markdown]
+ * @returns {{ lang: string, code: string, filename: string }[]}
+ */
 export function extractCodeBlocks(markdown) {
   const blocks = [];
   const pattern = /```([\w+-]*)[^\n]*\n([\s\S]*?)```/g;
@@ -73,6 +110,10 @@ export function extractCodeBlocks(markdown) {
   return blocks;
 }
 
+/**
+ * @param {any} content
+ * @returns {string}
+ */
 function contentToText(content) {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -83,6 +124,10 @@ function contentToText(content) {
   return content?.text ?? "";
 }
 
+/**
+ * @param {string} chunk
+ * @returns {string[]}
+ */
 function parseDataLines(chunk) {
   const lines = chunk.split(/\r?\n/);
   return lines
@@ -94,6 +139,10 @@ function parseDataLines(chunk) {
 /**
  * Send a chat completion. Streams Server-Sent Events when requested and falls
  * back to a single JSON response when the provider ignores `stream`.
+ */
+/**
+ * @param {ChatOptions} options
+ * @returns {Promise<any>}
  */
 export async function chat({
   fetchImpl,
@@ -159,6 +208,9 @@ export async function chat({
   return normaliseCompletion(data);
 }
 
+/**
+ * @param {any} data
+ */
 function normaliseCompletion(data) {
   const choice = data?.choices?.[0];
   if (!choice) throw new AiError("The provider returned no choices.", { code: "EMPTY" });
@@ -175,6 +227,10 @@ function normaliseCompletion(data) {
   };
 }
 
+/**
+ * @param {any} response
+ * @param {{ onDelta?: ((delta: string) => void)|null, secrets?: string[] }} options
+ */
 async function readStream(response, { onDelta, secrets }) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -327,6 +383,9 @@ export const TOOL_DEFINITIONS = [
   },
 ];
 
+/**
+ * @param {string[]} [names]
+ */
 export function selectToolDefinitions(names) {
   if (!Array.isArray(names) || names.length === 0) return TOOL_DEFINITIONS;
   const wanted = new Set(names);
@@ -334,11 +393,16 @@ export function selectToolDefinitions(names) {
 }
 
 /** Run one tool call against the editor-provided context. Always returns JSON. */
+/**
+ * @param {any} call
+ * @param {any} toolContext
+ * @returns {Promise<string>}
+ */
 export async function executeToolCall(call, toolContext) {
   const name = call?.function?.name || "";
   const parsed = parseToolArguments(call?.function?.arguments);
   if (!parsed.ok) return JSON.stringify({ ok: false, error: parsed.error });
-  const args = parsed.value;
+  const args = parsed.value || {};
 
   const guardPath = (value) => {
     if (typeof value !== "string" || !isSafeRepoPath(value)) {
@@ -405,6 +469,9 @@ export async function executeToolCall(call, toolContext) {
  * Bounded agent loop: call the model, execute any requested tools, feed the
  * results back, and stop after `maxSteps` rounds.
  */
+/**
+ * @param {{ chatFn: (options: any) => Promise<any>, messages: any[], tools?: any[], toolContext: any, maxSteps?: number, onStep?: ((step: any) => void)|null }} options
+ */
 export async function runAgent({ chatFn, messages, tools, toolContext, maxSteps = 4, onStep = null }) {
   const conversation = messages.map((message) => ({ ...message }));
   for (let step = 0; step <= maxSteps; step += 1) {
@@ -431,6 +498,10 @@ export async function runAgent({ chatFn, messages, tools, toolContext, maxSteps 
 
 // ---- Models, images and health checks --------------------------------------
 
+/**
+ * @param {{ fetchImpl: any, provider: Provider, apiKey?: string, extraHeaders?: Record<string, string>, signal?: AbortSignal }} options
+ * @returns {Promise<string[]>}
+ */
 export async function fetchModels({ fetchImpl, provider, apiKey = "", extraHeaders = {}, signal }) {
   const request = buildModelsRequest({ provider, apiKey, extraHeaders });
   let response;
@@ -452,6 +523,10 @@ export async function fetchModels({ fetchImpl, provider, apiKey = "", extraHeade
   return listModelIds(data);
 }
 
+/**
+ * @param {Blob} blob
+ * @returns {Promise<string>}
+ */
 export function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -461,6 +536,9 @@ export function blobToDataUrl(blob) {
   });
 }
 
+/**
+ * @param {{ fetchImpl: any, prompt: string, width?: number, height?: number, seed?: string|number, model?: string, signal?: AbortSignal }} options
+ */
 export async function generateImage({ fetchImpl, prompt, width, height, seed, model = "", signal }) {
   const url = buildImageUrl({ prompt, width, height, seed, model });
   let response;
@@ -477,6 +555,9 @@ export async function generateImage({ fetchImpl, prompt, width, height, seed, mo
 }
 
 /** Live health check used by the “Test connection” button in settings. */
+/**
+ * @param {{ fetchImpl: any, provider: Provider, apiKey?: string, model?: string, extraHeaders?: Record<string, string>, signal?: AbortSignal }} options
+ */
 export async function testProvider({ fetchImpl, provider, apiKey = "", model = "", extraHeaders = {}, signal }) {
   const started = Date.now();
   const result = { ok: false, latencyMs: 0, models: [], chat: false, content: "", error: null, checkedAt: new Date().toISOString() };

@@ -12,7 +12,42 @@
 const DEFAULT_BASE_URL = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 
+/**
+ * @typedef {Object} GithubRequestOptions
+ * @property {string} [method]
+ * @property {unknown} [body]
+ * @property {Record<string, string>} [headers]
+ * @property {AbortSignal} [signal]
+ */
+
+/**
+ * @typedef {Object} RepoSummary
+ * @property {string} owner
+ * @property {string} name
+ * @property {string} fullName
+ * @property {boolean} private
+ * @property {string} defaultBranch
+ * @property {string} description
+ * @property {string} htmlUrl
+ * @property {boolean} fork
+ * @property {string|null} pushedAt
+ * @property {number|null} stars
+ */
+
+/**
+ * @typedef {Object} StagedChange
+ * @property {string} path
+ * @property {"added"|"modified"|"deleted"|string} status
+ * @property {string} [content]
+ * @property {string} [mode]
+ */
+
 export class GithubError extends Error {
+  /**
+   * @param {string} code
+   * @param {string} message
+   * @param {{ status?: number|null, rateLimit?: any, docsUrl?: string|null, cause?: any }} [details]
+   */
   constructor(code, message, details = {}) {
     super(message);
     this.name = "GithubError";
@@ -24,6 +59,11 @@ export class GithubError extends Error {
   }
 }
 
+/**
+ * @param {any} response
+ * @param {string} name
+ * @returns {string|null}
+ */
 export function headerGet(response, name) {
   if (!response || !response.headers) return null;
   if (typeof response.headers.get === "function") return response.headers.get(name);
@@ -72,6 +112,9 @@ export function encodeUtf8Base64(text) {
 }
 
 /** Flatten a `git/trees` response (recursive or not) into a list of file entries. */
+/**
+ * @param {any} treeResponse
+ */
 export function flattenTree(treeResponse) {
   const items = Array.isArray(treeResponse?.tree) ? treeResponse.tree : [];
   return items
@@ -85,6 +128,9 @@ export function flattenTree(treeResponse) {
 }
 
 /** Shape staged changes into the `tree` payload expected by POST /git/trees. */
+/**
+ * @param {StagedChange[]} changes
+ */
 export function buildTreeEntries(changes) {
   return changes.map((change) => {
     const path = String(change.path || "");
@@ -117,6 +163,12 @@ export function parseScopesHeader(response) {
   return String(value).split(",").map((scope) => scope.trim()).filter(Boolean);
 }
 
+/**
+ * @param {number} status
+ * @param {any} body
+ * @param {any} [rateLimit]
+ * @returns {GithubError}
+ */
 export function mapGithubError(status, body, rateLimit = null) {
   const message = body?.message || "GitHub returned an unexpected response.";
   const docsUrl = body?.documentation_url || null;
@@ -145,6 +197,10 @@ export function mapGithubError(status, body, rateLimit = null) {
   return new GithubError("UNKNOWN", message, details);
 }
 
+/**
+ * @param {any} repo
+ * @returns {RepoSummary}
+ */
 export function toRepoSummary(repo) {
   return {
     owner: repo.owner?.login ?? "",
@@ -170,11 +226,18 @@ export function validateRepoName(name) {
   return { ok: true, value };
 }
 
+/**
+ * @param {{ token?: string, baseUrl?: string, fetchImpl?: any }} [options]
+ * @returns {GithubClient}
+ */
 export function createClient(options = {}) {
   return new GithubClient(options);
 }
 
 export class GithubClient {
+  /**
+   * @param {{ token?: string, baseUrl?: string, fetchImpl?: any }} [options]
+   */
   constructor({ token = "", baseUrl = DEFAULT_BASE_URL, fetchImpl = null } = {}) {
     this.token = String(token || "");
     this.baseUrl = String(baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
@@ -197,6 +260,11 @@ export class GithubClient {
     return headers;
   }
 
+  /**
+   * @param {string} path
+   * @param {GithubRequestOptions} [options]
+   * @returns {Promise<any>}
+   */
   async request(path, { method = "GET", body, headers = {}, signal } = {}) {
     if (!this.fetchImpl) throw new GithubError("NETWORK", "No fetch implementation is available.");
     const url = /^https?:\/\//i.test(path) ? path : `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
@@ -263,6 +331,10 @@ export class GithubClient {
 
   // ---- Repositories ---------------------------------------------------------
 
+  /**
+   * @param {{ perPage?: number, maxPages?: number, signal?: AbortSignal }} [options]
+   * @returns {Promise<RepoSummary[]>}
+   */
   async listRepos({ perPage = 100, maxPages = 5, signal } = {}) {
     const repos = [];
     for (let page = 1; page <= maxPages; page += 1) {
@@ -277,6 +349,11 @@ export class GithubClient {
     return repos.map(toRepoSummary);
   }
 
+  /**
+   * @param {string} query
+   * @param {{ perPage?: number, signal?: AbortSignal }} [options]
+   * @returns {Promise<RepoSummary[]>}
+   */
   async searchRepos(query, { perPage = 20, signal } = {}) {
     const trimmed = String(query || "").trim();
     if (!trimmed) return [];
@@ -287,12 +364,21 @@ export class GithubClient {
     return (data?.items || []).map(toRepoSummary);
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @returns {Promise<RepoSummary>}
+   */
   async getRepo(owner, repo) {
     const data = await this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
     return toRepoSummary(data);
   }
 
-  async createRepo({ name, description = "", isPrivate = false, autoInit = true } = {}) {
+  /**
+   * @param {{ name: string, description?: string, isPrivate?: boolean, autoInit?: boolean }} options
+   * @returns {Promise<RepoSummary>}
+   */
+  async createRepo({ name, description = "", isPrivate = false, autoInit = true }) {
     const validation = validateRepoName(name);
     if (!validation.ok) throw new GithubError("VALIDATION", validation.error);
     const data = await this.request("/user/repos", {
@@ -307,6 +393,11 @@ export class GithubClient {
     return toRepoSummary(data);
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ signal?: AbortSignal }} [options]
+   */
   async listBranches(owner, repo, { signal } = {}) {
     const data = await this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?per_page=100`, { signal });
     return (data || []).map((branch) => ({
@@ -318,14 +409,30 @@ export class GithubClient {
 
   // ---- Git data -------------------------------------------------------------
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {string} branch
+   */
   async getRef(owner, repo, branch) {
     return this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeBranch(branch)}`);
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {string} sha
+   */
   async getCommit(owner, repo, sha) {
     return this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits/${encodeURIComponent(sha)}`);
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {string} sha
+   * @param {{ recursive?: boolean, signal?: AbortSignal }} [options]
+   */
   async getTree(owner, repo, sha, { recursive = true, signal } = {}) {
     const suffix = recursive ? "?recursive=1" : "";
     const data = await this.request(
@@ -339,6 +446,11 @@ export class GithubClient {
     };
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ name: string, sha: string }} options
+   */
   async createBranch(owner, repo, { name, sha }) {
     const branch = String(name || "").trim();
     if (!branch || !/^[\w./-]+$/.test(branch) || branch.startsWith("/") || branch.endsWith("/")) {
@@ -351,6 +463,11 @@ export class GithubClient {
     return branch;
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ content: string, encoding?: string }} options
+   */
   async createBlob(owner, repo, { content, encoding = "utf-8" }) {
     return this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs`, {
       method: "POST",
@@ -358,6 +475,11 @@ export class GithubClient {
     });
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ baseTree: string, tree: any[] }} options
+   */
   async createTree(owner, repo, { baseTree, tree }) {
     return this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees`, {
       method: "POST",
@@ -365,6 +487,11 @@ export class GithubClient {
     });
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ message: string, tree: string, parents: string[], author?: { name: string, email: string }|null }} options
+   */
   async createCommit(owner, repo, { message, tree, parents, author = null }) {
     const body = { message: String(message || ""), tree, parents };
     if (author?.name) body.author = { name: author.name, email: author.email };
@@ -374,6 +501,12 @@ export class GithubClient {
     });
   }
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {string} branch
+   * @param {string} sha
+   */
   async updateRef(owner, repo, branch, sha) {
     return this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs/heads/${encodeBranch(branch)}`, {
       method: "PATCH",
@@ -383,6 +516,11 @@ export class GithubClient {
 
   // ---- Files ----------------------------------------------------------------
 
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {string} sha
+   */
   async getBlobBase64(owner, repo, sha) {
     const data = await this.request(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(sha)}`);
     return { content: data.content || "", encoding: data.encoding || "base64", size: data.size || 0 };
@@ -393,7 +531,12 @@ export class GithubClient {
    * text files are decoded to UTF-8. Falls back to the blob API for files larger
    * than the 1 MB contents-API limit.
    */
-  async getFile(owner, repo, { path, ref, signal } = {}) {
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ path: string, ref?: string, signal?: AbortSignal }} options
+   */
+  async getFile(owner, repo, { path, ref, signal }) {
     const clean = String(path || "");
     if (!clean) throw new GithubError("VALIDATION", "A file path is required.");
     const query = ref ? `?ref=${encodeURIComponent(ref)}` : "";
@@ -432,6 +575,11 @@ export class GithubClient {
   /**
    * Commit several staged changes atomically through the Git Data API.
    * `changes`: [{ path, status: "modified"|"added"|"deleted", content, mode }]
+   */
+  /**
+   * @param {string} owner
+   * @param {string} repo
+   * @param {{ branch: string, message: string, changes: StagedChange[], newBranch?: string }} options
    */
   async commitChanges(owner, repo, { branch, message, changes, newBranch = "" }) {
     const entries = Array.isArray(changes) ? changes : [];

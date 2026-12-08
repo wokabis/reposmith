@@ -24,6 +24,8 @@ jobs:
           fi
       - name: Test and build
         run: |
+          npm ci
+          npm run typecheck
           npm test
           npm run check
           npm run package
