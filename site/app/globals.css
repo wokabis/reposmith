@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0e12;
+  --color-panel: #12161c;
+  --color-line: #232b36;
+  --color-ink: #e7ecf2;
+  --color-muted: #94a3b4;
+  --color-accent: #f0a63c;
+  --color-accent-2: #ffc46b;
+  --color-ok: #5fd3b4;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --breakpoint-doc: 900px;
+  --breakpoint-tight: 560px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base leading-relaxed text-ink antialiased;
+  }
+
+  a {
+    @apply text-accent no-underline hover:underline;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
+  code {
+    @apply rounded border border-line bg-[#0e1217] px-[5px] py-px font-mono text-[0.9em];
+  }
+
+  pre {
+    @apply overflow-auto rounded-[10px] border border-line bg-[#0d1117] p-4 font-mono text-[13px];
+  }
+
+  pre code {
+    @apply border-0 bg-transparent p-0 text-[1em];
+  }
+}
+
+@layer components {
+  /* Long-form article typography for the docs page. */
+  .doc h1 {
+    @apply text-[2rem] font-bold tracking-tight text-ink;
+  }
+
+  .doc h2 {
+    @apply mt-[38px] mb-3 text-[1.5rem] font-semibold tracking-tight text-ink;
+  }
+
+  .doc h3 {
+    @apply mt-[26px] mb-2 text-base font-semibold text-ink;
+  }
+
+  .doc p,
+  .doc li {
+    @apply text-[#c4cfdb];
+  }
+
+  .doc p {
+    @apply my-4;
+  }
+
+  .doc ul,
+  .doc ol {
+    @apply my-4 list-outside space-y-1 pl-6;
+  }
+
+  .doc ul {
+    @apply list-disc;
+  }
+
+  .doc ol {
+    @apply list-decimal;
+  }
+
+  .doc strong {
+    @apply font-semibold text-ink;
+  }
+
+  .doc table {
+    @apply my-4 w-full border-collapse text-sm;
+  }
+
+  .doc th,
+  .doc td {
+    @apply border border-line px-2.5 py-2 text-left align-top;
+  }
+
+  .doc th {
+    @apply bg-panel font-semibold text-ink;
+  }
+
+  .doc h2:first-child {
+    @apply mt-0;
+  }
+
+  /* Legal pages (privacy, terms). */
+  .legal h2 {
+    @apply mt-8 mb-2 text-xl font-semibold tracking-tight text-ink;
+  }
+
+  .legal p {
+    @apply my-4 text-[#c4cfdb];
+  }
+
+  .legal ul {
+    @apply my-4 list-disc space-y-1 pl-6 text-[#c4cfdb];
+  }
+
+  .legal strong {
+    @apply font-semibold text-ink;
+  }
+}
+
+/* Tables scroll horizontally on narrow screens instead of stretching the page. */
+@media (max-width: 900px) {
+  .doc table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+}

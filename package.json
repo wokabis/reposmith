@@ -15,7 +15,8 @@
     "build": "node scripts/build.mjs",
     "package": "node scripts/build.mjs --zip",
     "icons": "node scripts/make-icons.mjs",
-    "site:serve": "python3 -m http.server 8080 --directory site"
+    "site:dev": "npm --prefix site run dev",
+    "site:build": "npm --prefix site run build"
   },
   "repository": {
     "type": "git",

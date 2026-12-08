@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The extension sources are type-checked with TypeScript over JSDoc (`allowJs`/`checkJs`, `noEmit`); `npm run typecheck` now runs in CI and the release workflow. The shipped extension is still plain ES modules with no bundler.
+- Marketing site, documentation, privacy and terms moved from hand-written HTML to a Next.js 16 app with Tailwind CSS and a static export (`site/out`); the Pages workflow builds and publishes it.
+- Added a generated 1200×630 social preview image, canonical URLs, sitemap and robots metadata for the site.
+
 ## [1.0.2] - 2026-12-08
 
 ### Changed

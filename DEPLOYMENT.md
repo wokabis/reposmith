@@ -9,7 +9,12 @@ RepoSmith has two deployment surfaces, both owned by you.
 3. Push to `main` (or run the **Deploy site to GitHub Pages** workflow manually).
 4. The site is served at `https://wokabis.github.io/reposmith/`.
 
-`site/` is fully static and uses relative links, so it also works from a subpath or a local server (`npm run site:serve`).
+`site/` is a Next.js app with `output: "export"` and `basePath: "/reposmith"`, so the workflow publishes a fully static `site/out` that also works from a subpath. Preview it locally with:
+
+```bash
+npm --prefix site ci
+npm --prefix site run dev
+```
 
 ## 2. Releases (browser packages)
 

@@ -59,7 +59,7 @@ Free endpoints are shared, rate-limited and can change model names or require ke
 
 ## Development
 
-Requires Node.js 20+. There are **no runtime dependencies** and no bundler. TypeScript is a dev dependency used only for checking JSDoc types (`noEmit`).
+Requires Node.js 20+. The extension has **no runtime dependencies** and no bundler. TypeScript is a dev dependency used only for checking JSDoc types (`noEmit`).
 
 ```bash
 npm ci            # install the type-checking toolchain
@@ -68,6 +68,14 @@ npm run check     # syntax, manifests, vendor files, HTML references
 npm run typecheck # JSDoc + tsc --noEmit
 npm run build     # dist/chrome, dist/firefox, dist/edge
 npm run package   # dist/release/*.zip + SHA256SUMS.txt
+```
+
+The marketing site and docs are a separate Next.js app in `site/` (its own dependencies and lockfile, TypeScript + Tailwind CSS). It is statically exported and never ships inside the extension.
+
+```bash
+npm --prefix site ci         # install site dependencies
+npm --prefix site run dev    # http://localhost:3000/reposmith/
+npm --prefix site run build  # static export to site/out/
 ```
 
 Project layout:
@@ -81,7 +89,7 @@ extension/          Manifest V3 extension source (no build step required to load
   vendor/           marked, DOMPurify, Turndown (+ GFM) with notices
 scripts/            build.mjs, check.mjs
 tests/              node --test suites
-site/               GitHub Pages marketing site, docs, privacy, terms
+site/               Next.js marketing site, docs, privacy, terms (static export)
 ```
 
 ### Architecture
@@ -114,7 +122,7 @@ No content scripts, no tab tracking, no browsing history, no clipboard monitorin
 
 ## Deployment
 
-The marketing site, documentation, privacy and terms deploy to GitHub Pages at `https://wokabis.github.io/reposmith/` via `.github/workflows/pages.yml`. Set **Settings → Pages → Source** to **GitHub Actions**. Pushing a `v*` tag builds browser packages and creates a GitHub Release with checksums. Full checklist: [DEPLOYMENT.md](DEPLOYMENT.md).
+The Next.js site in `site/` (marketing, documentation, privacy and terms) is statically exported to `site/out` and deployed to GitHub Pages at `https://wokabis.github.io/reposmith/` via `.github/workflows/pages.yml`. Set **Settings → Pages → Source** to **GitHub Actions**. Pushing a `v*` tag builds browser packages and creates a GitHub Release with checksums. Full checklist: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Suggested repository settings
 

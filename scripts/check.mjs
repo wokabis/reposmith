@@ -51,7 +51,8 @@ for (const html of walk(join(ROOT, "extension"), (path) => path.endsWith(".html"
   if (/<script(?![^>]*src=)[^>]*>/i.test(source)) failures.push(`${relative(ROOT, html)}: inline scripts are not allowed`);
 }
 
-for (const site of walk(join(ROOT, "site"), (path) => path.endsWith(".html"))) {
+const generatedSite = [join(ROOT, "site", "out"), join(ROOT, "site", ".next"), join(ROOT, "site", "node_modules")];
+for (const site of walk(join(ROOT, "site"), (path) => path.endsWith(".html") && !generatedSite.some((dir) => path.startsWith(dir)))) {
   const source = readFileSync(site, "utf8");
   for (const match of source.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     const ref = match[1];

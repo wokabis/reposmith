@@ -13,7 +13,16 @@ npm run check
 npm run typecheck
 ```
 
-The project intentionally has no runtime dependencies and no bundler. TypeScript is a dev-only tool for JSDoc type checking; keep it that way unless there is a compelling reason, and update `THIRD_PARTY_NOTICES.md` if you vendor anything.
+Site changes (documentation, marketing, legal pages):
+
+```bash
+npm --prefix site ci
+npm --prefix site run dev
+```
+
+The extension intentionally has no runtime dependencies and no bundler. TypeScript is a dev-only tool for JSDoc type checking; keep it that way unless there is a compelling reason, and update `THIRD_PARTY_NOTICES.md` if you vendor anything.
+
+The site in `site/` is a separate Next.js app with its own `package.json` and lockfile. It is static-exported and does not affect the extension bundle.
 
 ## Guidelines
 
@@ -21,5 +30,5 @@ The project intentionally has no runtime dependencies and no bundler. TypeScript
 - Add tests for pure logic in `tests/`.
 - Never commit tokens, API keys or real repository data.
 - Keep UI changes accessible: labels, keyboard navigation and visible focus.
-- Update `site/docs.html` and `README.md` when behaviour changes.
+- Update the docs page (`site/app/docs/page.tsx`) and `README.md` when behaviour changes.
 - By contributing you agree that your contributions are licensed under the MIT License.
