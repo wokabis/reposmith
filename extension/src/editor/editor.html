@@ -19,6 +19,7 @@
       <button id="commitTopBtn" class="btn primary">Commit</button>
     </div>
     <div class="top-actions">
+      <button id="filesToggle" class="btn ghost only-mobile" title="Show files" aria-label="Show files" aria-controls="sidebar" aria-expanded="false">☰</button>
       <button id="aiToggle" class="btn ghost" title="Toggle AI copilot">✦ AI</button>
       <a class="btn ghost" href="../options/options.html" title="Settings">⚙</a>
     </div>
@@ -29,6 +30,7 @@
       <div class="side-head">
         <strong id="repoName">No repository</strong>
         <span id="branchName" class="pill">—</span>
+        <button id="sidebarClose" class="btn ghost small only-mobile" aria-label="Close files">×</button>
       </div>
       <input id="treeSearch" class="input" placeholder="Filter files…" autocomplete="off">
       <div id="tree" class="tree" role="tree"></div>
@@ -89,6 +91,7 @@
   </div>
 
   <div id="toasts"></div>
+  <div id="scrim" class="scrim hidden"></div>
   <script src="../../vendor/marked.min.js"></script>
   <script src="../../vendor/purify.min.js"></script>
   <script src="../../vendor/turndown.js"></script>

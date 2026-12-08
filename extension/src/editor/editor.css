@@ -99,3 +99,62 @@
 .msg.tool { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .msg.assistant pre { background: #0b0e12; padding: 8px; border-radius: 6px; overflow: auto; }
 .image-result img { width: 100%; border-radius: 8px; margin-top: 8px; }
+
+/* ---- Responsive ---- */
+.only-mobile { display: none; }
+.scrim {
+  position: fixed; inset: 0; z-index: 70; background: rgba(6, 8, 11, .62);
+  backdrop-filter: blur(2px);
+}
+.scrim.hidden { display: none; }
+
+@media (max-width: 900px) {
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+
+  #topbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .brand { order: 1; }
+  .top-actions { order: 2; margin-left: auto; }
+  #funnel {
+    order: 3; flex: 1 1 100%;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px; align-items: end;
+  }
+  .funnel-field { min-width: 0; }
+  .funnel-field:nth-child(1) { grid-column: 1 / -1; }
+  #funnel > .btn { justify-self: stretch; text-align: center; }
+  #commitTopBtn { grid-column: 1 / -1; }
+  .only-mobile { display: inline-flex; align-items: center; justify-content: center; }
+
+  #layout { display: block; flex: 1 1 auto; min-height: 0; }
+  #content { flex: 1 1 auto; min-height: 0; }
+
+  #sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 80;
+    width: min(320px, 88vw); height: 100dvh;
+    display: none; background: var(--panel); border-right: 1px solid var(--line);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+  #sidebar.mobile-open { display: flex; }
+  #copilot {
+    position: fixed; top: 0; right: 0; left: auto; bottom: 0; z-index: 80;
+    width: min(380px, 94vw); height: 100dvh;
+    background: var(--panel); border-left: 1px solid var(--line);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+
+  .editor-area { flex-direction: column; }
+  .editor-shell { min-height: 46vh; }
+  .preview-pane { min-height: 46vh; border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
+  .tabs { -webkit-overflow-scrolling: touch; }
+
+  #statusbar { flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; }
+  #statusbar span:last-child { margin-left: 0; }
+}
+
+@media (max-width: 520px) {
+  #topbar { padding: 6px 8px; }
+  #gutter { display: none; }
+  .code-layer { padding: 10px 12px; }
+  .preview-pane { padding: 14px; }
+  #statusRepo { flex: 1 1 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

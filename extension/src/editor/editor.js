@@ -51,6 +51,31 @@ const combos = {
   file: new Combo({ input: dom.file, placeholder: "Select a file", emptyText: "No files in this folder", onSelect: (item) => openFile(item.value) }),
 };
 
+// ---- Responsive layout ------------------------------------------------------
+
+const mobileQuery = window.matchMedia("(max-width: 900px)");
+const isMobile = () => mobileQuery.matches;
+const sidebar = qs("#sidebar");
+const scrim = qs("#scrim");
+
+function syncScrim() {
+  const open = sidebar.classList.contains("mobile-open") || !dom.copilot.classList.contains("hidden");
+  scrim.classList.toggle("hidden", !(isMobile() && open));
+}
+function openSidebar() { sidebar.classList.add("mobile-open"); qs("#filesToggle").setAttribute("aria-expanded", "true"); syncScrim(); }
+function closeSidebar() { sidebar.classList.remove("mobile-open"); qs("#filesToggle").setAttribute("aria-expanded", "false"); syncScrim(); }
+function closeCopilot() { dom.copilot.classList.add("hidden"); syncScrim(); }
+
+qs("#filesToggle").addEventListener("click", () => {
+  sidebar.classList.contains("mobile-open") ? closeSidebar() : openSidebar();
+});
+qs("#sidebarClose").addEventListener("click", closeSidebar);
+scrim.addEventListener("click", () => { closeSidebar(); closeCopilot(); });
+mobileQuery.addEventListener("change", syncScrim);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && isMobile()) { closeSidebar(); closeCopilot(); }
+});
+
 // ---- GitHub connection ------------------------------------------------------
 
 async function connect(token) {
@@ -129,7 +154,7 @@ function renderTree(folder = "") {
       title: path,
       text: path,
     });
-    node.addEventListener("click", () => openFile(path));
+    node.addEventListener("click", () => { if (isMobile()) closeSidebar(); openFile(path); });
     dom.tree.append(node);
   }
 }
@@ -515,8 +540,8 @@ qs("#discardBtn").addEventListener("click", async () => {
   toast("Staged changes discarded", "info");
 });
 dom.treeSearch.addEventListener("input", () => renderTree(dom.folder.value === "(root)" ? "" : dom.folder.value));
-qs("#aiToggle").addEventListener("click", () => dom.copilot.classList.toggle("hidden"));
-qs("#aiClose").addEventListener("click", () => dom.copilot.classList.add("hidden"));
+qs("#aiToggle").addEventListener("click", () => { dom.copilot.classList.toggle("hidden"); syncScrim(); });
+qs("#aiClose").addEventListener("click", closeCopilot);
 dom.provider.addEventListener("change", async () => {
   await saveSettings({ providerId: dom.provider.value });
   state.settings = await loadSettings();

@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-08
+
+### Changed
+
+- Mobile-responsive UI across the extension and site.
+- Editor topbar reflows on narrow screens; the repository sidebar and AI copilot become slide-in drawers with a scrim.
+- Editor and preview stack vertically on small viewports; the line-number gutter is hidden on phones.
+- Settings, documentation, marketing and legal pages adapt to small viewports; docs tables scroll horizontally.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added
